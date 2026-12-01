@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ALL_LESSONS, lessonOf } from "../src/lib/lessons/all";
 import { BeatRunner, GRID, fillIn, placeholdersIn, plainText, sequenceOf, stepGrid, termsIn, unresolved, wordCount, type Beat, type RunnerSnap } from "../src/lib/lessons/beats";
-import { beatsOf, buildSteps, defaultsOf, holdsTraffic } from "../src/lib/lessons/types";
+import { TRY_HOLD, TRY_SETTLE, beatsOf, buildSteps, defaultsOf, holdsTraffic, tryJudge } from "../src/lib/lessons/types";
 import { walk, warmOf } from "../src/lib/lessons/walk";
 import { open, rebuild, type Input } from "../src/lib/sim/replay";
 import { Sim } from "../src/lib/sim/engine";
@@ -199,6 +199,24 @@ test("the quick pace: no build lines, and nothing holds the scene but the break 
   r.answer();
   run(10);
   assert.equal(r.done, true);
+});
+
+test("a target is judged only once the knobs have been still, and only when its readings hold for long enough", () => {
+  const sim = new Sim(scene());
+  sim.step(1000);
+  // A reading that always holds: the judge's own clock is what is under test.
+  const target = { text: "x.", knob: "k", goal: [{ metric: { id: "throughput" as const, label: "Answered" }, is: ">" as const, value: -1 }], within: (v: Record<string, number>) => v.k >= 2, met: "", solution: {}, miss: {} };
+  const judge = tryJudge(target);
+  const run = (ms: number, v: Record<string, number>) => {
+    let met = false;
+    stepGrid([sim], ms, (ss) => (met = judge(ss[0], v)));
+    return met;
+  };
+  assert.equal(run(2000, { k: 1 }), false, "outside the target's limit it is never met");
+  assert.equal(run(TRY_SETTLE - 20, { k: 2 }), false, "a knob that just moved has not settled");
+  assert.equal(run(TRY_HOLD - 20, { k: 2 }), false, "settled, the readings have not held long enough yet");
+  assert.equal(run(60, { k: 2 }), true, "then it is met");
+  assert.equal(run(100, { k: 3 }), false, "another move starts the wait again");
 });
 
 test("numbers fill in from the named world and node; unknown ones are reported", () => {

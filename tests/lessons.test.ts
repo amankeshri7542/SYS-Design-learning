@@ -11,7 +11,7 @@ import { GLOSSARY, termOf } from "../src/lib/glossary";
 import { termsIn, unresolved, wordCount, type Focus } from "../src/lib/lessons/beats";
 import { WORDS } from "../src/lib/lessons/words";
 import { beatsOf, buildSteps, defaultsOf, headlineOf, type FigureDef, type Lesson, type Values } from "../src/lib/lessons/types";
-import { claimOf, stepFiring, walk } from "../src/lib/lessons/walk";
+import { claimOf, stepFiring, tryOut, walk } from "../src/lib/lessons/walk";
 import { Sim } from "../src/lib/sim/engine";
 import { betterIs, measure } from "../src/lib/sim/metrics";
 import type { SceneSpec } from "../src/lib/sim/types";
@@ -365,7 +365,37 @@ test("a beginner lesson says what a number means and leaves the statistic's name
   assert.ok(hints("intermediate").some((h) => h.includes("(the p95)")), "an intermediate lesson names the p95");
 });
 
-test("go deeper: three notes of 40 words or fewer, and the fast lane's first stops have them", () => {
+for (const lesson of lessons.filter((l) => l.figures.some((f) => f.tryIt))) {
+  test(`${lesson.code} ${lesson.title}: its target is one the knobs can reach, and the scene as first set does not`, () => {
+    const figs = lesson.figures.filter((f) => f.tryIt);
+    assert.equal(figs.length, 1, "one step of a lesson has a target");
+    const f = figs[0];
+    const t = f.tryIt!;
+    const knobs = new Map((f.knobs ?? []).map((k) => [k.id, k]));
+    assert.ok(knobs.has(t.knob), `the target points at a knob of its step (${t.knob})`);
+    assert.ok(words(`Try it: ${t.text}`) <= 16, `“Try it: ${t.text}” is ${words(`Try it: ${t.text}`)} words (16 at most)`);
+    assert.ok(/[.?]$/.test(t.text) && /^[a-z]/.test(t.text), "it reads on from “Try it:” and ends as a sentence");
+    assert.ok(t.goal.length >= 1 && t.goal.length <= 2, "one or two readings to hold");
+    for (const [name, v] of [["solution", t.solution], ["miss", t.miss]] as const) {
+      for (const [id, x] of Object.entries(v)) {
+        const k = knobs.get(id);
+        assert.ok(k, `${name}: ${id} is a knob of the step`);
+        if ("options" in k) assert.ok(k.options.some((o) => o.value === x), `${name}: ${id} = ${x} is one of its choices`);
+        else assert.ok(x >= k.min && x <= k.max && Math.abs((x - k.min) / k.step - Math.round((x - k.min) / k.step)) < 1e-9, `${name}: ${id} = ${x} is a place the knob stops at`);
+      }
+    }
+    assert.ok(!t.within || t.within({ ...defaultsOf(f), ...t.solution }), "the solution is within the target's own limit");
+    // The engine's verdicts, after a learner's walk: not met as the lesson leaves the scene, met at the solution (and it
+    // says so in numbers), not met at the wrong turn.
+    assert.equal(tryOut(lesson)!.met, false, "as first set, the scene does not meet it");
+    const solved = tryOut(lesson, t.solution)!;
+    assert.equal(solved.met, true, `the solution ${JSON.stringify(t.solution)} meets it`);
+    assert.ok(solved.said && !solved.said.includes("—") && /^Target met: /.test(solved.said), `what it says then reads its numbers: “${solved.said}”`);
+    assert.equal(tryOut(lesson, t.miss)!.met, false, `${JSON.stringify(t.miss)} does not`);
+  });
+}
+
+test("go deeper: three notes of 40 words or fewer, and every lesson on the fast lane has them", () => {
   const noted = lessons.filter((l) => l.deeper);
   for (const l of noted) {
     for (const key of ["numbers", "production", "leaves"] as const) {
@@ -376,9 +406,10 @@ test("go deeper: three notes of 40 words or fewer, and the fast lane's first sto
     }
     assert.equal(new Set(Object.values(l.deeper!)).size, 3, `${l.slug}: three different notes`);
   }
-  // Written in batches, fast lane first: the stops a reader in a hurry opens.
-  const first = FAST_LANE.slice(0, 8);
-  assert.deepEqual(first.filter((slug) => !lessonOf(slug)?.deeper), [], "the fast lane's first eight stops each have their notes");
+  // Written in batches, fast lane first: the stops a reader in a hurry opens. (Its journeys have no Recap to carry them.)
+  const lane = FAST_LANE.filter((slug) => lessonOf(slug));
+  assert.equal(lane.length, 24);
+  assert.deepEqual(lane.filter((slug) => !lessonOf(slug)?.deeper), [], "every lesson on the fast lane has its notes");
 });
 
 test("the hero's looping beats point at stations that exist, in the full scene and the phone's", () => {

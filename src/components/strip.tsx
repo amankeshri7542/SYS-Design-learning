@@ -24,6 +24,8 @@ export interface BeatView {
   part: boolean;
   /** This beat starts following one request. */
   follow: boolean;
+  /** The step's target, and the engine has seen it met: the words say so. */
+  met?: boolean;
 }
 
 
@@ -54,11 +56,11 @@ export function BeatStrip({
   const fresh = scripted ? freshNote(sim) : null;
   const text = scripted ? (fresh ?? sim.notes[sim.notes.length - 1]?.text ?? "") : "";
   return (
-    <div className={`beat${fresh || beat ? " fresh" : ""}${beat?.waiting ? " waiting" : ""}`}>
+    <div className={`beat${fresh || beat ? " fresh" : ""}${beat?.waiting ? " waiting" : ""}${beat?.met ? " met" : ""}`}>
       {lead}
       <p className="beat-text">
         {beat ? (
-          <span key={beat.id}>
+          <span key={beat.met ? `${beat.id}-met` : beat.id}>
             <Rich text={beat.text} />
           </span>
         ) : (

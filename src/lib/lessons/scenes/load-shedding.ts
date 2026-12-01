@@ -122,6 +122,11 @@ const shedding: LessonScene = {
     seen: "HTTP 503 with Retry-After, Envoy's admission control, priority queues in payment systems, CoDel.",
     rule: "A fast no beats a slow yes.",
   },
+  deeper: {
+    numbers: "A request that waits past its caller's timeout is pure waste: the work is done and nobody reads the answer. So a line should clear well inside that timeout, which usually means tens of requests, not thousands.",
+    production: "Shed by priority: payments and health checks last, background and anonymous traffic first. Refuse with 503 or 429 and Retry-After. Limit work in progress, not just arrivals, so slow requests are counted too.",
+    leaves: "Refused users here simply leave. Real clients retry, so shedding only works with backoff on their side; and a request's priority has to be known at the door, before real work is spent on it.",
+  },
 };
 
 export default shedding;

@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 import { BeatRunner, fillIn, placeholdersIn, plainText, termsIn, type Fired, type Focus, type Prediction , type RunnerSnap } from "@/lib/lessons/beats";
-import { beatsOf, holdsTraffic, type Lesson } from "@/lib/lessons/types";
+import { TRY, beatsOf, holdsTraffic, tryJudge, type Lesson, type Values } from "@/lib/lessons/types";
 import type { Sim } from "@/lib/sim/engine";
 import { formatMetric, measure } from "@/lib/sim/metrics";
 import { record } from "@/lib/record";
@@ -29,6 +29,9 @@ interface State {
   line: string | null;
   /** The claim's sentence, read at its beat. */
   claim: string | null;
+  /** The target: its judge, from the moment it is set, and what was said once it was met. */
+  judge: ((sim: Sim, v: Values) => boolean) | null;
+  met: string | null;
   /** When the question was asked (wall clock): the learning record notes how long the answer took. */
   askedAt?: number;
 }
@@ -60,7 +63,9 @@ export function useBeats(lesson: Lesson, step: number, quick = false) {
   const prediction = ask >= 0 ? figs[ask].predict! : null;
   const revealStep = prediction ? figs.findIndex((f) => beatsOf(f).some((b) => b.id === prediction.reveal.beat)) : -1;
   const ctx = useMemo(() => ({ tones: figs.map((f) => f.tone), metrics: figs.flatMap((f) => f.metrics) }), [figs]);
-  const state = useRef<State>({ sims: null, quick, runners: [], seq: 0, seqOf: new WeakMap(), snaps: new WeakMap(), marks: {}, raw: { before: null, after: null }, answer: undefined, line: null, claim: null });
+  const state = useRef<State>({ sims: null, quick, runners: [], seq: 0, seqOf: new WeakMap(), snaps: new WeakMap(), marks: {}, raw: { before: null, after: null }, answer: undefined, line: null, claim: null, judge: null, met: null });
+  /** The knobs as they are set, a step each: a target counts only within its limit. */
+  const valuesRef = useRef<Values[]>([]);
   /** How many inputs the worlds have been given so far (`live.inputs`): a beat's snapshot notes it. */
   const inputsRef = useRef<() => number>(() => 0);
   /** Everything a beat left behind as it fired: enough to stand there again once the worlds are rebuilt to its moment. */
@@ -83,7 +88,7 @@ export function useBeats(lesson: Lesson, step: number, quick = false) {
     (sims: Sim[]) => {
       const s = state.current;
       if (s.sims !== sims || s.quick !== quick) {
-        Object.assign(s, { sims, quick, snaps: new WeakMap(), marks: {}, raw: { before: null, after: null }, answer: undefined, line: null, claim: null });
+        Object.assign(s, { sims, quick, snaps: new WeakMap(), marks: {}, raw: { before: null, after: null }, answer: undefined, line: null, claim: null, judge: null, met: null });
         s.runners = figs.map(
           (f, i) =>
             new BeatRunner(seqs[i], {
@@ -135,6 +140,15 @@ export function useBeats(lesson: Lesson, step: number, quick = false) {
       if (fired) snap(sims, fired);
       const brk = figs[i].break;
       if (fired && brk && fired.beat.id === brk.beat && isOnRef.current(brk.action)) r.release();
+      // The target, once its beat has set it: met when its readings have held for long enough, knobs within their limit.
+      const goal = figs[i].tryIt;
+      if (goal && !s.met && r.current?.beat.id === TRY) {
+        s.judge ??= tryJudge(goal);
+        if (s.judge(sims[i], valuesRef.current[i] ?? {})) {
+          s.met = fillIn(goal.met, { sims, ...ctx, current: i });
+          record("target", { at: i });
+        }
+      }
       const asked = r.waiting === "ask" && was !== "ask";
       if (asked) s.askedAt = Date.now();
       if (asked && track) {
@@ -143,13 +157,14 @@ export function useBeats(lesson: Lesson, step: number, quick = false) {
       }
       return { fired, stop: (!!fired?.beat.pause && r.waiting === "beat") || asked };
     },
-    [runnersFor, prediction, ask, ctx, claim],
+    [runnersFor, prediction, ask, ctx, claim, figs],
   );
 
   const onGrid = useCallback((sims: Sim[]) => tick(sims, false).stop, [tick]);
 
   /** The beats bound to the running scene: what to show now, and what Next, the faults and the question do. */
-  const bind = (live: Live, faults: { run: (id: string, on: boolean) => void; isOn: (id: string) => boolean }) => {
+  const bind = (live: Live, faults: { run: (id: string, on: boolean) => void; isOn: (id: string) => boolean }, values: Values[] = []) => {
+    valuesRef.current = values;
     startRef.current = live.start;
     isOnRef.current = faults.isOn;
     inputsRef.current = () => live.inputs.current.length;
@@ -160,11 +175,13 @@ export function useBeats(lesson: Lesson, step: number, quick = false) {
 
     const at = r ? r.fired.length - 1 : -1;
     const cur = r?.fired[at];
+    const met = cur?.beat.id === TRY ? s.met : null;
     const beat: BeatView | null =
       r && cur
         ? {
             id: cur.beat.id,
-            text: cur.text,
+            text: met ?? cur.text,
+            met: !!met,
             focus: cur.beat.focus ?? null,
             n: cur.index + 1,
             total: r.beats.length,
@@ -174,7 +191,8 @@ export function useBeats(lesson: Lesson, step: number, quick = false) {
           }
         : null;
     const last = r?.current;
-    const fresh = last && (s.seqOf.get(last) ?? 0) > entered.current.seq ? plainText(last.text) : "";
+    // A target met is news too: it is said in the beat's place.
+    const fresh = last && (s.seqOf.get(last) ?? 0) > entered.current.seq ? plainText(met ?? last.text) : "";
     const override = focusOverride && focusOverride.until > performance.now() ? focusOverride.focus : null;
 
     /** Move on: release a paused beat (firing the break's fault), skip the question, or bring on the next beat. */
@@ -223,7 +241,8 @@ export function useBeats(lesson: Lesson, step: number, quick = false) {
       const plays = live.playing || r.waiting !== null;
       live.rewindTo(f.t, was.keep);
       runners.forEach((x, j) => x.restore(was.runners[j], live.sims[j]));
-      Object.assign(s, { marks: { ...was.marks }, raw: { ...was.raw }, line: was.line, claim: was.claim });
+      // Every earlier beat is before the target was set: it is open again.
+      Object.assign(s, { marks: { ...was.marks }, raw: { ...was.raw }, line: was.line, claim: was.claim, judge: null, met: null });
       record("rewind", { at: `${shown}:${f.beat.id}` });
       if (r.waiting === "beat" || !plays) live.pause();
       else live.play();
@@ -266,11 +285,13 @@ export function useBeats(lesson: Lesson, step: number, quick = false) {
               part: !!b.part,
             }))
             // Build lines and invitations come on with Next too, but the list is what to watch: the beats.
-            .filter((it) => !it.part && !figs[shown].invite?.some((b) => b.id === it.id))
+            .filter((it) => !it.part && it.id !== TRY && !figs[shown].invite?.some((b) => b.id === it.id))
         : [],
       /** Glossary terms the step's beats have marked so far, in order. */
       terms: r ? [...new Set(r.fired.flatMap((f) => termsIn(f.text)))] : [],
       waiting: r?.waiting ?? null,
+      /** The lesson's target has been met, in any step (the Recap says so). */
+      tried: !!s.met,
       done: r ? r.done : true,
       remaining: r ? r.beats.length - r.fired.length : 0,
       /** The break's beat is waiting for its fault. */

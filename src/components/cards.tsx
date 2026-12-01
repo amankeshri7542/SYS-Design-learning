@@ -141,6 +141,7 @@ export function Recap({
   chapter,
   predicted,
   deep = false,
+  tried = false,
   onWrong,
 }: {
   lesson: Lesson;
@@ -155,6 +156,8 @@ export function Recap({
   predicted?: boolean;
   /** The quick pace: "Go deeper" is open from the start. */
   deep?: boolean;
+  /** The lesson's target was met. */
+  tried?: boolean;
   onWrong: (f: Focus) => void;
 }) {
   // Read once, as the Recap opens: a sentence whose numbers flicker is hard to read.
@@ -176,11 +179,12 @@ export function Recap({
         <CheckCard key={c.prompt} c={c} n={i + 1} onWrong={onWrong} onDone={(ok) => setChecked((was) => ({ ...was, [i]: ok }))} />
       ))}
       {/* How it went, in plain numbers: no score to chase, only what was predicted and checked. */}
-      {(predicted !== undefined || answered.length > 0) && (
+      {(predicted !== undefined || answered.length > 0 || tried) && (
         <p className="recap-tally" aria-live="polite">
           <span className="card-eyebrow">So far</span>{" "}
           {predicted !== undefined && `Your prediction ${predicted ? "held" : "did not hold"}${answered.length ? ", and " : "."}`}
           {answered.length > 0 && `${answered.filter(Boolean).length} of ${answered.length} ${answered.length === 1 ? "check" : "checks"} right.`}
+          {tried && " You met the target."}
         </p>
       )}
       <dl className="takeaways">

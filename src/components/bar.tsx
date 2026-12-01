@@ -87,7 +87,7 @@ export function BarTitle({ nav, why, heading = true }: { nav: PageNav; why: stri
     </Tag>
   );
   return (
-    <>
+    <span className="bar-head">
       {named ? (
         <ViewTransition name={STOP} share={TRAVEL} default="none">
           {title}
@@ -95,12 +95,13 @@ export function BarTitle({ nav, why, heading = true }: { nav: PageNav; why: stri
       ) : (
         title
       )}
-      {/* Who it is pitched at: one, two or three bars (the panel says it in words, over the lesson's question). */}
+      {/* Who it is pitched at: one, two or three marks under the code, which take no room from the name (the panel
+          says it in words, over the lesson's question). */}
       <span className="bar-level" data-level={meta.level} role="img" aria-label={`Level: ${meta.level}`} title={`Level: ${meta.level}`}>
         <i />
         <i />
         <i />
       </span>
-    </>
+    </span>
   );
 }

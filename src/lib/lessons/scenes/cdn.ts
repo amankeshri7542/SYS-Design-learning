@@ -87,6 +87,15 @@ const cdn: LessonScene = {
         { id: "faster", when: { wait: 0 }, text: "Asia's typical response: {p50:as:fix}, down from {p50:as:problem}.", focus: { metric: "Asia, typical" } },
         { id: "origin", when: { wait: 0 }, text: "The origin now sees only misses: {load:origin:fix}.", focus: { nodes: ["origin"] } },
       ],
+      tryIt: {
+        text: "keep Asia's typical response under 100 ms with 5 files or fewer.",
+        knob: "size",
+        goal: [{ metric: asiaTypical, is: "<", value: 100 }],
+        within: (v) => v.size <= 5,
+        met: "Target met: Asia answered in {p50:as:fix}. A few popular files do most of the work.",
+        solution: { size: 5 },
+        miss: { size: 1 },
+      },
       invite: [{ id: "invite", when: { wait: 0 }, text: "Drag Edge cache size to 0: every request crosses the ocean again.", focus: { knob: "size" } }],
       headline: {
         metric: "Typical response",

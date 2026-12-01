@@ -133,6 +133,11 @@ const consistent: LessonScene = {
     seen: "Cassandra and DynamoDB partitioning, Memcached clients, Envoy's ring-hash balancer.",
     rule: "Add a node, move only its keys.",
   },
+  deeper: {
+    numbers: "With hash % N, growing from 3 nodes to 4 moves about 3 keys in 4; from 9 to 10, about 9 in 10. On a ring the same change moves about 1 in 4, then 1 in 10.",
+    production: "Each server appears at many points on the ring (virtual nodes), so load evens out and a new node takes a little from everyone. Stores also copy each key to the next few nodes clockwise.",
+    leaves: "Keys here are equally popular and the same size. A ring spreads keys, not load: one hot key still lands on one node, and large clusters add load-aware placement on top.",
+  },
 };
 
 export default consistent;

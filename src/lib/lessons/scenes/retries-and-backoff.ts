@@ -191,6 +191,11 @@ const retries: LessonScene = {
     rule: "Retry later, not louder.",
     interview: "I'd retry only idempotent calls, with exponential backoff, full jitter and a retry budget, and never at more than one layer.",
   },
+  deeper: {
+    numbers: "Three tries at each of three layers is up to 27 calls for one user request. Typical settings: two or three tries, delays doubling from about 100 ms, a random spread, and a budget of 10–20% extra load.",
+    production: "Retry only what is safe to repeat and likely to pass: timeouts and “busy”, never “bad request”. Retry at one layer, usually the one nearest the user, and honour the server's Retry-After.",
+    leaves: "The stall here ends by itself in under a second. Against a service that stays down, retries only add load: that needs a circuit breaker, and writes need idempotency keys before any retry is safe.",
+  },
 };
 
 export default retries;

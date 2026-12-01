@@ -20,7 +20,8 @@ export type RecordKind =
   | "stage"
   | "rewind"
   | "pace"
-  | "deeper";
+  | "deeper"
+  | "target";
 
 export interface RecordEvent {
   /** Seconds since 1970. */

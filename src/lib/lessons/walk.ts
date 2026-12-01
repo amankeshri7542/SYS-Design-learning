@@ -7,7 +7,7 @@ import { Sim } from "../sim/engine";
 import { betterIs, formatMetric, measure, type MetricSpec } from "../sim/metrics";
 import type { SceneSpec } from "../sim/types";
 import { BeatRunner, fillIn, stepGrid, type Focus } from "./beats";
-import { beatsOf, buildSteps, defaultsOf, headlineOf, holdsTraffic, type Lesson } from "./types";
+import { beatsOf, buildSteps, defaultsOf, headlineOf, holdsTraffic, tryJudge, type Lesson, type Values } from "./types";
 
 export interface Walked {
   step: number;
@@ -91,6 +91,35 @@ export function walk(lesson: Lesson, { capMs = 20000, quick = false }: { capMs?:
     }
   });
   return { fired, missing, prediction: p ? { ...raw, holds: p.holds(raw.before, raw.after) } : null, sims };
+}
+
+// ------------------------------------------------------------------------------------------------ the target
+
+/**
+ * Try a lesson's target headlessly: walk the lesson as a learner would, set the knobs of the target's step to `values`
+ * (as dragging them does: each world is reconfigured where it stands), and watch for up to `ms` of simulated time.
+ * `met` is whether the judge (`tryJudge`, the player's own) saw it met. Null when the lesson has no target.
+ */
+export function tryOut(lesson: Lesson, values: Values = {}, ms = 4000): { step: number; met: boolean; at: number | null; said: string | null } | null {
+  const figs = lesson.figures;
+  const i = figs.findIndex((f) => f.tryIt);
+  if (i < 0) return null;
+  const target = figs[i].tryIt!;
+  const { sims } = walk(lesson);
+  const judge = tryJudge(target);
+  // The target is set with the knobs as the lesson left them; then they move.
+  judge(sims[i], defaultsOf(figs[i]));
+  const all = figs.map((f, j) => ({ ...defaultsOf(f), ...(j === i ? values : {}) }));
+  if (Object.keys(values).length) buildSteps(figs, all).forEach((spec, j) => sims[j].reconfigure(spec));
+  let at: number | null = null;
+  stepGrid(sims, ms, (ss) => {
+    if (!judge(ss[i], all[i])) return false;
+    at = ss[i].t;
+    return true;
+  });
+  // What the strip says then, with its numbers read at that moment.
+  const said = at === null ? null : fillIn(target.met, { sims, tones: figs.map((f) => f.tone), metrics: figs.flatMap((f) => f.metrics), current: i });
+  return { step: i, met: at !== null, at, said };
 }
 
 // ------------------------------------------------------------------------------------------------ the claim

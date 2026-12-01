@@ -1,5 +1,5 @@
 import type { Sim } from "../sim/engine";
-import type { MetricSpec } from "../sim/metrics";
+import { measure, type MetricSpec } from "../sim/metrics";
 import type { SceneSpec } from "../sim/types";
 import { sequenceOf, type Beat, type Check, type DotKind, type Part, type Prediction, type TraceSpec } from "./beats";
 
@@ -60,10 +60,73 @@ export interface FigureDef {
   break?: { action: string; beat: string };
   /** Beats after the step's last one, inviting the learner to turn a knob. */
   invite?: Beat[];
+  /** One optional target, set after the step's last beat and judged by the engine (one step of a lesson at most). */
+  tryIt?: TryIt;
   /** The dot kinds this step shows, when they differ from the lesson's. */
   key?: DotKind[];
   /** Whose request "Follow one request" follows. Defaults to the scene's first client. */
   trace?: TraceSpec;
+}
+
+/**
+ * "Try it": something to reach with the step's knobs, once its beats are done. The engine judges it, the way it judges
+ * a journey's target: every reading in `goal` must hold, with the knobs `within` their limit, for `TRY_HOLD` of
+ * simulated time, once the knobs have been still for `TRY_SETTLE` (a reading lags the knob that moved it). It is not
+ * met as the scene is first set, `solution` meets it and `miss` does not (the tests check all three).
+ */
+export interface TryIt {
+  /** What to reach, after "Try it:": 14 words at most, naming the knob and the numbers. */
+  text: string;
+  /** The knob it is about (the strip points at it). */
+  knob: string;
+  /** Readings of this step's world that must all hold. */
+  goal: { metric: MetricSpec; is: "<" | ">"; value: number }[];
+  /** The knob settings it counts within ("10 items or fewer"). */
+  within?: (v: Values) => boolean;
+  /** Said once it holds, with numbers read at that moment (`{p95}`). */
+  met: string;
+  /** Knob settings that meet it, and settings a learner might try that do not. */
+  solution: Values;
+  miss: Values;
+}
+
+/** How long a target's readings must hold, in simulated ms (four seconds on screen at 1×). */
+export const TRY_HOLD = 400;
+/** How long the knobs must have been still before the readings count: longer than a reading's window. */
+export const TRY_SETTLE = 800;
+/** The id of the beat that sets a step's target. */
+export const TRY = "try";
+
+/** Whether a target's readings hold in a world right now, with the knobs as they are set. */
+export function tryHolds(t: TryIt, sim: Sim, v: Values): boolean {
+  if (t.within && !t.within(v)) return false;
+  return t.goal.every((g) => {
+    const x = measure(sim, g.metric);
+    return x !== null && (g.is === "<" ? x < g.value : x > g.value);
+  });
+}
+
+/**
+ * A target's judge: call it at each grid point once the target is set, with the world and the knobs as they are. True
+ * once the readings have held for `TRY_HOLD` with the knobs still for `TRY_SETTLE` before that.
+ */
+export function tryJudge(t: TryIt): (sim: Sim, v: Values) => boolean {
+  let key: string | null = null;
+  let moved = 0;
+  let since: number | null = null;
+  return (sim, v) => {
+    const k = JSON.stringify(v);
+    if (k !== key) {
+      key = k;
+      moved = sim.t;
+    }
+    if (sim.t - moved < TRY_SETTLE || !tryHolds(t, sim, v)) {
+      since = null;
+      return false;
+    }
+    since ??= sim.t;
+    return sim.t - since >= TRY_HOLD;
+  };
 }
 
 export type LineId = "networking" | "foundations" | "caching" | "data" | "async" | "resilience" | "operating" | "stories";
@@ -202,10 +265,11 @@ export function holdsTraffic(figures: FigureDef[]): boolean {
 
 /**
  * A step's narration in order: its build lines, its beats, then its invitations. The quick pace leaves the build lines
- * out (each part's card still says what it is).
+ * out (each part's card still says what it is). A step with a target ends on the beat that sets it.
  */
 export function beatsOf(f: FigureDef, quick = false): Beat[] {
-  return sequenceOf(quick ? [] : f.parts, [...(f.beats ?? []), ...(f.invite ?? [])]);
+  const target: Beat[] = f.tryIt ? [{ id: TRY, when: { wait: 0 }, text: `Try it: ${f.tryIt.text}`, focus: { knob: f.tryIt.knob } }] : [];
+  return sequenceOf(quick ? [] : f.parts, [...(f.beats ?? []), ...(f.invite ?? []), ...target]);
 }
 
 export function defaultsOf(f: FigureDef): Values {

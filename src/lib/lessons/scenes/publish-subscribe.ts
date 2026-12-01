@@ -125,6 +125,11 @@ const pubsub: LessonScene = {
     seen: "Amazon SNS, Google Pub/Sub, Kafka topics, Redis pub/sub.",
     rule: "Announce once; let listeners keep up.",
   },
+  deeper: {
+    numbers: "A broker adds milliseconds, and a cluster carries from thousands to millions of messages a second. The practical limit is each subscriber's own speed: a slow one builds a backlog only it can clear.",
+    production: "Each subscriber gets its own queue, or its own position in a log, so one being down delays only itself. Events carry an id and a version, because subscribers will see duplicates and old formats.",
+    leaves: "Every listener here gets every event once and in order. Real brokers redeliver and can reorder, and a subscriber that was offline misses everything on a topic that keeps no history.",
+  },
 };
 
 export default pubsub;

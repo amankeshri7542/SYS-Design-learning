@@ -132,6 +132,11 @@ const canaries: LessonScene = {
     seen: "Argo Rollouts and Flagger, AWS CodeDeploy, feature flags with gradual rollouts.",
     rule: "Bet a few users, not all of them.",
   },
+  deeper: {
+    numbers: "Common steps are 1%, 5%, 25%, then everyone, with minutes to an hour at each. A canary needs traffic to judge: at one request a second, a small rise in errors takes many minutes to show.",
+    production: "The rollout tool compares the canary with the old version on error rate and response time, and rolls back by itself. Database changes ship separately and stay compatible with both versions, since both run at once.",
+    leaves: "This bug fails 6 requests in 10 at once, so any check catches it. Slow leaks, a bad migration, or a fault only one customer triggers pass a short canary: those need longer soaks and feature flags.",
+  },
 };
 
 export default canaries;

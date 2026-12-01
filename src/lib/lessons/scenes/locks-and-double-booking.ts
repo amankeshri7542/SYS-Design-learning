@@ -125,6 +125,11 @@ const doubleBooking: LessonScene = {
     rule: "Check and write in one step.",
     interview: "Say: “Make the read-check-write atomic: a conditional write on a version, or a lock with a lease.”",
   },
+  deeper: {
+    numbers: "The gap between check and write is only milliseconds, but a sale sends thousands of buyers at a few rows, so some always land inside it. Rare per request, certain at scale.",
+    production: "A conditional write is the default: one statement that updates only if the version is unchanged. Locks are for longer work, always with an expiry, and with a token the store checks so a stale holder is refused.",
+    leaves: "One database decides here, so its answer is final. A lock kept in a separate service can expire while its holder is paused and still believes it holds it; only a check at the write itself is safe.",
+  },
 };
 
 export default doubleBooking;

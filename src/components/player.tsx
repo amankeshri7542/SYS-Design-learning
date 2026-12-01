@@ -91,7 +91,7 @@ export function LessonPlayer({ lesson: told, nav }: { lesson: Lesson; nav: PageN
     live.act((sims) => figs.forEach((f, j) => f.actions?.find((x) => x.id === id)?.run(sims[j], on)));
     live.refresh();
   };
-  const b = beats.bind(live, { run: runFault, isOn });
+  const b = beats.bind(live, { run: runFault, isOn }, values);
   // A change of pace tells the lesson again from its first moment: a scene half told one way can't be finished the other.
   const choosePace = (p: Pace) => {
     if (p === pace) return;
@@ -360,6 +360,7 @@ export function LessonPlayer({ lesson: told, nav }: { lesson: Lesson; nav: PageN
                     chapter={nav.chapter}
                     predicted={b.predict && b.predict.answer != null ? b.predict.answer === b.predict.def.answer : undefined}
                     deep={pace === "quick"}
+                    tried={b.tried}
                     onWrong={(f) => b.show(f, 6000)}
                   />
                 </Suspense>

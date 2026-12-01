@@ -95,6 +95,15 @@ const nearest: LessonScene = {
         { id: "far", when: { wait: 0 }, text: "Moved users pay the long trip: the slowest 1 in 20 take {p95:eu:fix}.", focus: { metric: "EU response time" } },
         { id: "headroom", when: { wait: 600 }, text: "Drag US region workers to 4: no room to spare, and it drowns too.", focus: { knob: "us" } },
       ],
+      tryIt: {
+        text: "keep EU response time under 400 ms with 6 US region workers or fewer.",
+        knob: "us",
+        goal: [{ metric: euP95, is: "<", value: 400 }],
+        within: (v) => v.us <= 6,
+        met: "Target met: EU users in {p95:eu:fix}, with US region {util:rus:fix} busy and nothing to spare.",
+        solution: { us: 6 },
+        miss: { us: 4 },
+      },
       headline: {
         metric: "EU users answered",
         sentence: "EU region offline: {answered:eu:problem} of EU users answered with a cached address, {answered:eu:fix} with anycast.",

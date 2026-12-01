@@ -249,11 +249,26 @@ test("go deeper: three notes on the Recap, closed at the guided pace and open at
   await expect(page.locator("details.deeper")).toHaveJSProperty("open", true);
 });
 
+test("try it: a step ends on a target, and the engine says when the knobs have met it", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto("/learn/request-and-response");
+  await nextUntil(page, async () => (await beatText(page)).startsWith("Try it:"), 40);
+  // It is an invitation, not a gate: Next already offers the Recap.
+  await expect(next(page)).toContainText("Recap");
+  await expect(page.locator(".theatre .beat")).not.toHaveClass(/met/);
+  // Moving the server next door does it. The engine waits for the knob to be still and the number to hold, then says so.
+  await page.locator("#request-and-response-1-away").fill("5");
+  await expect(page.locator(".theatre .beat")).toHaveClass(/met/, { timeout: 45_000 });
+  await expect(page.locator(".theatre .beat-text")).toContainText("Target met: a typical response in");
+  await page.getByRole("tab", { name: /Recap/ }).click();
+  await expect(page.locator(".recap-tally")).toContainText("You met the target.");
+});
+
 test("a lesson says who it is pitched at", async ({ page, isMobile }) => {
   await page.goto("/learn/caching");
-  // A wide bar draws the level as bars beside the name; the panel says it in words where its chapter line shows.
-  if (!isMobile) await expect(page.locator(".bar .bar-level")).toHaveAttribute("aria-label", "Level: beginner");
-  else await expect(page.locator(".before-tag").first()).toContainText(/beginner/i);
+  // The bar marks the level under the lesson's code; the panel says it in words where its chapter line shows.
+  await expect(page.locator(".bar .bar-level")).toHaveAttribute("aria-label", "Level: beginner");
+  if (isMobile) await expect(page.locator(".before-tag").first()).toContainText(/beginner/i);
   // A beginner lesson says what its response time means in plain words.
   await page.waitForTimeout(1500);
   await page.locator(".compare .mx", { hasText: "Response time" }).click();

@@ -95,6 +95,14 @@ const caching: LessonScene = {
           focus: { metric: "Cache hits" },
         },
       ],
+      tryIt: {
+        text: "get Cache hits above 80% with the smallest Cache size you can.",
+        knob: "size",
+        goal: [{ metric: hits, is: ">", value: 0.8 }],
+        met: "Target met: Cache hits {hit:fix}. Database busy: {util:db:fix}.",
+        solution: { size: 40 },
+        miss: { size: 20 },
+      },
       invite: [{ id: "invite", when: { wait: 0 }, text: "Drag Cache size to 0, then to 40. Find where hits stop improving.", focus: { knob: "size" } }],
       headline: {
         metric: "Response time",

@@ -73,6 +73,15 @@ const scaling: LessonScene = {
         { id: "back2", when: { note: BACK }, text: "Server 1 is back. The others answered all along.", focus: { nodes: ["s1"] } },
       ],
       break: { action: "crash", beat: "press2" },
+      tryIt: {
+        text: "keep Response time under 400 ms with 3 servers or fewer.",
+        knob: "n",
+        goal: [{ metric: M.p95(), is: "<", value: 400 }],
+        within: (v) => v.n <= 3,
+        met: "Target met: {p95:fix} with three servers. Lose one now, and a third of the work fails.",
+        solution: { n: 3 },
+        miss: { n: 2 },
+      },
       invite: [{ id: "invite", when: { wait: 0 }, text: "Drag Servers to 2, then 5. Fewer servers, a bigger share lost.", focus: { knob: "n" } }],
       headline: {
         metric: "Failed",
