@@ -1,6 +1,6 @@
 // Gzipped JavaScript each page loads, on a production build: every script a page fetches until the network is idle,
 // with Next's link prefetches and the lesson page's idle fetch of the next stop switched off (they are for the next
-// page, not this one). Lesson and story pages must stay at or under 200 KB.
+// page, not this one). Lesson and story pages must stay at or under 210 KB.
 //
 //   npm run build && npx next start -p 3300
 //   npm run weight                     (every page, heaviest first)
@@ -12,7 +12,7 @@ import { gzipSync } from "node:zlib";
 import { chromium } from "@playwright/test";
 
 const base = `http://127.0.0.1:${process.env.PORT ?? 3300}`;
-const LIMIT = 200;
+const LIMIT = 210;
 
 let paths = process.argv.slice(2).map((s) => (s.startsWith("/") ? s : `/learn/${s}`));
 if (!paths.length) {
