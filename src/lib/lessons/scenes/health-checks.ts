@@ -98,6 +98,11 @@ const health: LessonScene = {
     seen: "Load balancer target health, Kubernetes liveness and readiness probes, Consul checks.",
     rule: "Stop sending work to the dead.",
   },
+  deeper: {
+    numbers: "Defaults are slower than they feel. Kubernetes checks every 10 s and gives up after 3 misses, so a hung server can keep getting work for about half a minute unless you tune it.",
+    production: "Two different checks: one asks “should I be restarted?”, the other “should I get traffic?”. Balancers also watch real responses and drop a server that keeps failing, which is faster than waiting for pings.",
+    leaves: "Here a server is up or down. Real ones fail halfway: slow, wrong, or fine on the check's path only. And when every server fails its check at once, some balancers send to all of them rather than none.",
+  },
 };
 
 export default health;

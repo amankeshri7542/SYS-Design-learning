@@ -343,7 +343,43 @@ for (const lesson of lessons) {
     // Beats that read numbers find them: nothing shows as “—”.
     for (const b of w.fired) assert.ok(!b.text.includes("—"), `${lesson.slug}: ${b.id} reads a number that isn't there yet: “${b.text}”`);
   });
+  test(`${lesson.code} ${lesson.title}: the quick pace tells the same lesson, without the build lines or the stops`, () => {
+    const w = walk(lesson, { quick: true });
+    assert.deepEqual(w.missing, [], `${lesson.slug}: beats that never fired at the quick pace`);
+    assert.ok(w.fired.every((b) => !b.part), "no build lines");
+    assert.deepEqual(
+      w.fired.map((b) => `${b.step}:${b.id}`),
+      lesson.figures.flatMap((f, i) => beatsOf(f, true).map((b) => `${i}:${b.id}`)),
+      "every other beat, in order",
+    );
+    assert.equal(w.prediction?.holds, true, `${lesson.slug}: prediction before ${w.prediction?.before}, after ${w.prediction?.after}`);
+    for (const b of w.fired) assert.ok(!b.text.includes("—"), `${lesson.slug}: ${b.id} reads a number that isn't there yet: “${b.text}”`);
+  });
 }
+
+test("a beginner lesson says what a number means and leaves the statistic's name out; later lessons keep it", () => {
+  const hints = (level: Lesson["level"]) => lessons.filter((l) => l.level === level).flatMap((l) => l.figures.flatMap((f) => f.metrics.map((m) => `${l.slug}: ${m.hint ?? ""}`)));
+  const named = /\bp\d\d\b|median|percentile/i;
+  assert.deepEqual(hints("beginner").filter((h) => named.test(h)), []);
+  assert.ok(hints("beginner").some((h) => h.endsWith("95% of requests are answered faster than this.")), "the plain words stay");
+  assert.ok(hints("intermediate").some((h) => h.includes("(the p95)")), "an intermediate lesson names the p95");
+});
+
+test("go deeper: three notes of 40 words or fewer, and the fast lane's first stops have them", () => {
+  const noted = lessons.filter((l) => l.deeper);
+  for (const l of noted) {
+    for (const key of ["numbers", "production", "leaves"] as const) {
+      const note = l.deeper![key];
+      assert.ok(note && words(note) <= 40, `${l.slug}: “${key}” is ${words(note ?? "")} words (40 at most)`);
+      assert.ok(/[.?]$/.test(note), `${l.slug}: “${key}” ends as a sentence`);
+      assert.ok(!/\[\[|\{\w+/.test(note), `${l.slug}: “${key}” is plain text (no term marks, no placeholders)`);
+    }
+    assert.equal(new Set(Object.values(l.deeper!)).size, 3, `${l.slug}: three different notes`);
+  }
+  // Written in batches, fast lane first: the stops a reader in a hurry opens.
+  const first = FAST_LANE.slice(0, 8);
+  assert.deepEqual(first.filter((slug) => !lessonOf(slug)?.deeper), [], "the fast lane's first eight stops each have their notes");
+});
 
 test("the hero's looping beats point at stations that exist, in the full scene and the phone's", () => {
   assert.equal(HERO.beats?.length, 3);

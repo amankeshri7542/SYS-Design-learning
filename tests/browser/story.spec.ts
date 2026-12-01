@@ -69,7 +69,9 @@ test("a lesson says where it sits and what it builds on, once the screen has roo
   await expect(before.getByRole("link")).toHaveAttribute("href", `/learn/${from.slug}`);
   await expect(before).toContainText(SCENE_DEFS[from.slug].takeaways.rule);
   await page.evaluate((s) => localStorage.setItem("system-lab:visited:v1", JSON.stringify([s])), from.slug);
-  await page.reload();
+  // Opened again through `goto`, which waits for the page to be taken over: the server's page already reads "Builds
+  // on", so after a bare reload the tab click below could land before anything listens for it.
+  await page.goto(`/learn/${slug}`);
   await expect(page.locator(".before")).toContainText("Builds on");
   // Only the first step carries it.
   await page.getByRole("tab").nth(1).click();

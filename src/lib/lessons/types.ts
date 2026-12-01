@@ -146,12 +146,40 @@ export interface LessonScene {
   checks: Check[];
   /** `rule`: the lesson in ≤8 memorable words. `interview`: one line to say in an interview (advanced lessons). */
   takeaways: { use: string; catch: string; seen: string; rule: string; interview?: string };
+  /** Past the lesson, for a reader who wants it: three short notes on the Recap, each ≤40 words. */
+  deeper?: Deeper;
+}
+
+/**
+ * "Go deeper": what a lesson's scene cannot show. Facts about real systems, so each is an order of magnitude or a named
+ * default, never a precise claim the reader can't check.
+ */
+export interface Deeper {
+  /** Real numbers, as orders of magnitude. */
+  numbers: string;
+  /** How production systems usually set it up. */
+  production: string;
+  /** What this model leaves out. */
+  leaves: string;
 }
 
 /** A lesson whole: its catalog entry, its why and its scenes. */
 export type Lesson = LessonMeta & LessonScene & { why: string };
 
-export const withScene = (meta: LessonMeta, scene: LessonScene, why: string): Lesson => ({ ...meta, ...scene, why });
+export const withScene = (meta: LessonMeta, scene: LessonScene, why: string): Lesson => forLevel({ ...meta, ...scene, why });
+
+/** A statistic's name in brackets after its plain words: "(the p95)", "(the median)". */
+const NAMED = / \((?:the p\d+|the median)\)/;
+
+/**
+ * A lesson as its level reads it: a beginner lesson says what a number means and leaves the statistic's name out
+ * ("95% of requests are answered faster than this"); later lessons keep the name.
+ */
+export function forLevel(lesson: Lesson): Lesson {
+  if (lesson.level !== "beginner") return lesson;
+  const plain = (m: MetricSpec): MetricSpec => (m.hint && NAMED.test(m.hint) ? { ...m, hint: m.hint.replace(NAMED, "") } : m);
+  return { ...lesson, figures: lesson.figures.map((f) => ({ ...f, metrics: f.metrics.map(plain) })) };
+}
 
 export function isChoice(k: Knob): k is ChoiceKnob {
   return "options" in k;
@@ -172,9 +200,12 @@ export function holdsTraffic(figures: FigureDef[]): boolean {
   return !!f?.parts?.length && !f.build(defaultsOf(f)).warmMs;
 }
 
-/** A step's narration in order: its build lines, its beats, then its invitations. */
-export function beatsOf(f: FigureDef): Beat[] {
-  return sequenceOf(f.parts, [...(f.beats ?? []), ...(f.invite ?? [])]);
+/**
+ * A step's narration in order: its build lines, its beats, then its invitations. The quick pace leaves the build lines
+ * out (each part's card still says what it is).
+ */
+export function beatsOf(f: FigureDef, quick = false): Beat[] {
+  return sequenceOf(quick ? [] : f.parts, [...(f.beats ?? []), ...(f.invite ?? [])]);
 }
 
 export function defaultsOf(f: FigureDef): Values {

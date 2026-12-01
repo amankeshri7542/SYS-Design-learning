@@ -30,7 +30,8 @@ export interface Walk {
 /** The warm-up the player gives a lesson's worlds before showing them. */
 export const warmOf = (lesson: Lesson) => Math.max(400, ...buildSteps(lesson.figures, lesson.figures.map(defaultsOf)).map((s) => s.warmMs ?? 0));
 
-export function walk(lesson: Lesson, { capMs = 20000 }: { capMs?: number } = {}): Walk {
+/** With `quick`, the walk is the quick pace's: no build lines, and no beat holds the scene but the break's. */
+export function walk(lesson: Lesson, { capMs = 20000, quick = false }: { capMs?: number; quick?: boolean } = {}): Walk {
   const figs = lesson.figures;
   const specs = buildSteps(figs, figs.map(defaultsOf));
   const sims = specs.map((s) => new Sim(s));
@@ -46,11 +47,13 @@ export function walk(lesson: Lesson, { capMs = 20000 }: { capMs?: number } = {})
   const missing: Walk["missing"] = [];
 
   figs.forEach((f, i) => {
-    const r = new BeatRunner(beatsOf(f), {
+    const r = new BeatRunner(beatsOf(f, quick), {
       timeScale: specs[i].timeScale ?? 0.1,
       fill: (text) => fillIn(text, { sims, tones, metrics, current: i, marks }),
       askBefore: f.predict?.before,
       onStart: () => sims.forEach((s) => s.start()),
+      quick,
+      keep: f.break?.beat,
     });
     const note = (key: "before" | "after") => {
       if (!p?.track) return;

@@ -115,6 +115,11 @@ const stampede: LessonScene = {
     seen: "Go's singleflight, Varnish request coalescing, CDN origin shielding.",
     rule: "One miss fetches; the rest wait.",
   },
+  deeper: {
+    numbers: "A stampede's size is reads per second × time per query. A key read 1,000 times a second, behind a 200 ms query, lets about 200 identical queries start before the first one answers.",
+    production: "Three guards, often together: share one fetch in flight per key, serve the old copy while one request refreshes it, and add a random spread to lifetimes so popular keys don't all expire at once.",
+    leaves: "One app server shares the fetch here, and the shared fetch never fails. With many app servers each makes its own unless they share a lock, and if the single fetch hangs, everyone waiting hangs with it.",
+  },
 };
 
 export default stampede;

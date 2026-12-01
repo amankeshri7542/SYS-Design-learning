@@ -14,6 +14,8 @@ export type { BeatView } from "./strip";
 
 interface State {
   sims: Sim[] | null;
+  /** The pace the runners were made for: a change of pace makes them afresh. */
+  quick: boolean;
   runners: BeatRunner[];
   /** Every beat fired, in order across the lesson's steps: how the live region knows a beat is new. */
   seq: number;
@@ -47,17 +49,18 @@ export interface PredictView {
 /**
  * A lesson's beats, one runner per step, fired on the simulation's grid (`onGrid`, given to `useLiveSims`). Only the
  * step on screen runs its beats; the other worlds keep running in lockstep. Restarting the scene starts them again.
+ * With `quick` (the quick pace) a step has no build lines, and only its break and the question hold the scene.
  */
-export function useBeats(lesson: Lesson, step: number) {
+export function useBeats(lesson: Lesson, step: number, quick = false) {
   const figs = lesson.figures;
   const recap = step >= figs.length;
   const shown = Math.min(step, figs.length - 1);
-  const seqs = useMemo(() => figs.map(beatsOf), [figs]);
+  const seqs = useMemo(() => figs.map((f) => beatsOf(f, quick)), [figs, quick]);
   const ask = figs.findIndex((f) => f.predict);
   const prediction = ask >= 0 ? figs[ask].predict! : null;
   const revealStep = prediction ? figs.findIndex((f) => beatsOf(f).some((b) => b.id === prediction.reveal.beat)) : -1;
   const ctx = useMemo(() => ({ tones: figs.map((f) => f.tone), metrics: figs.flatMap((f) => f.metrics) }), [figs]);
-  const state = useRef<State>({ sims: null, runners: [], seq: 0, seqOf: new WeakMap(), snaps: new WeakMap(), marks: {}, raw: { before: null, after: null }, answer: undefined, line: null, claim: null });
+  const state = useRef<State>({ sims: null, quick, runners: [], seq: 0, seqOf: new WeakMap(), snaps: new WeakMap(), marks: {}, raw: { before: null, after: null }, answer: undefined, line: null, claim: null });
   /** How many inputs the worlds have been given so far (`live.inputs`): a beat's snapshot notes it. */
   const inputsRef = useRef<() => number>(() => 0);
   /** Everything a beat left behind as it fired: enough to stand there again once the worlds are rebuilt to its moment. */
@@ -79,8 +82,8 @@ export function useBeats(lesson: Lesson, step: number) {
   const runnersFor = useCallback(
     (sims: Sim[]) => {
       const s = state.current;
-      if (s.sims !== sims) {
-        Object.assign(s, { sims, snaps: new WeakMap(), marks: {}, raw: { before: null, after: null }, answer: undefined, line: null, claim: null });
+      if (s.sims !== sims || s.quick !== quick) {
+        Object.assign(s, { sims, quick, snaps: new WeakMap(), marks: {}, raw: { before: null, after: null }, answer: undefined, line: null, claim: null });
         s.runners = figs.map(
           (f, i) =>
             new BeatRunner(seqs[i], {
@@ -88,12 +91,14 @@ export function useBeats(lesson: Lesson, step: number) {
               fill: (text) => fillIn(text, { sims, ...ctx, current: i, marks: s.marks }),
               askBefore: f.predict?.before,
               onStart: () => startRef.current(),
+              quick,
+              keep: f.break?.beat,
             }),
         );
       }
       return s.runners;
     },
-    [figs, seqs, ctx],
+    [figs, seqs, ctx, quick],
   );
 
   /** Look at the shown step's world once. `stop` asks every world to hold still (a pause, or the question). */

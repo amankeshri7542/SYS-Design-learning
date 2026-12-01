@@ -169,6 +169,38 @@ test("build lines come first, a part at a time, and the traffic starts once they
   assert.equal(sim.started, true);
 });
 
+test("the quick pace: no build lines, and nothing holds the scene but the break and the question", () => {
+  const sim = new Sim(scene());
+  sim.hold();
+  const f = {
+    parts: [{ node: "u", text: "Users: 30 a second." }, { node: "s", text: "Server: 4 workers." }],
+    beats: [
+      { id: "look", when: { at: 0 }, text: "Watch.", pause: true },
+      { id: "press", when: { wait: 0 }, text: "Press the button.", pause: true },
+      { id: "after", when: { wait: 0 }, text: "See." },
+    ] satisfies Beat[],
+  };
+  assert.deepEqual(beatsOf(f as never, true).map((b) => b.id), ["look", "press", "after"], "the build lines are left out");
+  assert.equal(beatsOf(f as never).length, 5, "the guided pace keeps them");
+  const r = new BeatRunner(beatsOf(f as never, true), { timeScale: 0.1, askBefore: "after", onStart: () => sim.start(), quick: true, keep: "press" });
+  const run = (ms: number) => stepGrid([sim], ms, (ss) => (r.tick(ss[0]), false));
+  run(10);
+  assert.equal(sim.started, true, "the traffic begins at once");
+  assert.deepEqual(r.fired.map((b) => b.beat.id), ["look"]);
+  assert.equal(r.waiting, null, "a beat that would hold the scene lets it run");
+  run(200);
+  assert.equal(r.fired.length, 1, "it still has its moment on screen");
+  run(200);
+  assert.deepEqual(r.fired.map((b) => b.beat.id), ["look", "press"]);
+  assert.equal(r.waiting, "beat", "the break's beat still waits for its fault");
+  r.release();
+  run(10);
+  assert.equal(r.waiting, "ask", "and the question is still asked");
+  r.answer();
+  run(10);
+  assert.equal(r.done, true);
+});
+
 test("numbers fill in from the named world and node; unknown ones are reported", () => {
   const lesson = lessonOf("caching")!;
   const sims = buildSteps(lesson.figures, lesson.figures.map(defaultsOf)).map((s) => new Sim(s));

@@ -162,6 +162,12 @@ export interface RunnerOptions {
   askBefore?: string;
   /** Called once, when the build lines are done and the traffic should begin. */
   onStart?: () => void;
+  /**
+   * The quick pace: a beat that would hold the scene lets it run on, except `keep` (the break's beat, which waits for
+   * its fault). The question is still asked.
+   */
+  quick?: boolean;
+  keep?: string;
 }
 
 /** A step's sequence: its build lines (as beats), then its beats. */
@@ -360,7 +366,7 @@ export class BeatRunner {
     this.readAt = sim.t + this.sim(beat.part ? PACE.part : PACE.read);
     this.holdSince = null;
     if (!("fx" in beat.when)) this.lastEvent = null;
-    if (beat.pause) this.waiting = "beat";
+    if (beat.pause && (!this.opts.quick || beat.id === this.opts.keep)) this.waiting = "beat";
     return f;
   }
 }

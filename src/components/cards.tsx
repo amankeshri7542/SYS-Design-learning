@@ -140,6 +140,7 @@ export function Recap({
   after,
   chapter,
   predicted,
+  deep = false,
   onWrong,
 }: {
   lesson: Lesson;
@@ -152,6 +153,8 @@ export function Recap({
   chapter?: PageNav["chapter"];
   /** How the prediction went, if one was made. */
   predicted?: boolean;
+  /** The quick pace: "Go deeper" is open from the start. */
+  deep?: boolean;
   onWrong: (f: Focus) => void;
 }) {
   // Read once, as the Recap opens: a sentence whose numbers flicker is hard to read.
@@ -212,6 +215,26 @@ export function Recap({
           </div>
         )}
       </dl>
+      {lesson.deeper && (
+        // Past the lesson, for a reader who wants it: closed for a first meeting, open at the quick pace.
+        <details className="deeper" open={deep} onToggle={(e) => e.currentTarget.open && record("deeper")}>
+          <summary>Go deeper</summary>
+          <dl>
+            <div>
+              <dt>Real numbers</dt>
+              <dd>{lesson.deeper.numbers}</dd>
+            </div>
+            <div>
+              <dt>In production</dt>
+              <dd>{lesson.deeper.production}</dd>
+            </div>
+            <div>
+              <dt>Not in this model</dt>
+              <dd>{lesson.deeper.leaves}</dd>
+            </div>
+          </dl>
+        </details>
+      )}
       {chapter && chapter.at === chapter.stops && (
         // A chapter's last stop: its parts are all on the table, so the sandbox is the place to try them together.
         <p className="up-next chapter-end">

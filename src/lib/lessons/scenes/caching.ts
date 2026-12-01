@@ -131,6 +131,11 @@ const caching: LessonScene = {
     seen: "Redis and Memcached in front of databases, browser caches, CPU caches.",
     rule: "Answer from copies; fetch only what's new.",
   },
+  deeper: {
+    numbers: "A cache on the same network answers in under a millisecond; a database query takes from one to hundreds. One cache server handles around 100,000 simple reads a second, far more than most databases.",
+    production: "The usual shape is cache-aside: the app asks the cache, falls back to the database on a miss, and stores the answer with a lifetime. Memory is sized for the popular keys, and the least recently used go first.",
+    leaves: "Nothing here changes the data, so a copy is never wrong, and the cache never fails. In production the dangerous moment is a cold or restarted cache: the database suddenly gets every read it was spared.",
+  },
 };
 
 export default caching;

@@ -71,7 +71,8 @@ const stale: LessonScene = {
           focus: { link: ["app", "cache"] },
           term: "invalidation",
         },
-        { id: "fresh", when: { wait: 0 }, text: "Stale reads: {stale:reader:fix}, down from {stale:reader:problem}.", focus: { metric: "Stale reads" } },
+        // It waits for the old copies to have gone: read a moment sooner (the quick pace gets here sooner), a few are still being served.
+        { id: "fresh", when: { metric: staleReads, is: "<", value: 0.1 }, text: "Stale reads: {stale:reader:fix}, down from {stale:reader:problem}.", focus: { metric: "Stale reads" } },
         { id: "cost", when: { wait: 0 }, text: "The cost: more misses. Database load {load:db:fix} instead of {load:db:problem}.", focus: { metric: "Database load" } },
       ],
       invite: [{ id: "invite", when: { wait: 0 }, text: "Drag Copy lifetime to 3 s and leave the copy on save. Stale reads return.", focus: { knob: "ttl" } }],
@@ -103,6 +104,11 @@ const stale: LessonScene = {
     catch: "There's no free lunch. Short lifetimes cost database load, and invalidation can race with in-flight reads.",
     seen: "HTTP Cache-Control max-age, Redis TTLs, CDN purge APIs.",
     rule: "Every copy needs an expiry.",
+  },
+  deeper: {
+    numbers: "Lifetimes span seconds to a year: seconds for prices and stock, minutes for profiles and pages, a year for files whose name changes with their content. The right number is how long a wrong answer is tolerable.",
+    production: "Delete on write, with a lifetime as the safety net for a delete that gets lost. Deleting beats updating the copy: two saves can arrive out of order, and a deleted copy is simply fetched again.",
+    leaves: "One cache and one database. With many of each, a delete must reach every copy, and a read from a lagging replica can refill the cache with the old value just after the delete.",
   },
 };
 

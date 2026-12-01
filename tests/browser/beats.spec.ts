@@ -206,6 +206,62 @@ test("after a break, Again, slower replays it at half speed, then the scene has 
     .toBe("1×");
 });
 
+/** One of the two paces: in the dock on a wide screen, at the foot of the panel on a touch layout. */
+const pace = (page: Page, name: "Guided" | "Quick") => page.locator(".pace label", { hasText: name });
+
+test("the quick pace: no build lines, nothing holds the scene at a beat, and the choice is kept", async ({ page }) => {
+  await page.goto("/learn/latency-and-throughput");
+  // Guided, as a first visit is: the first words on screen introduce a part.
+  await expect.poll(() => beatText(page), { timeout: 3000 }).toContain("Users: 20 requests a second");
+  await pace(page, "Quick").scrollIntoViewIfNeeded();
+  await pace(page, "Quick").click();
+  // The lesson is told again from its first moment, and its first words are now its first beat.
+  await expect.poll(() => beatText(page), { timeout: 3000 }).toContain("Watch one blue dot");
+  // A beat that holds the scene at the guided pace lets it run on here.
+  await expect.poll(() => beatText(page), { timeout: 12_000 }).toContain("Each socket in Server");
+  await expect(page.locator(".dock .btn-play")).toHaveAttribute("aria-pressed", "true");
+  const t = await simTime(page);
+  await page.waitForTimeout(600);
+  expect(await simTime(page), "the scene runs on").toBeGreaterThan(t);
+  // The choice is this browser's, for every lesson: another one opens the same way.
+  await page.goto("/learn/caching");
+  await expect(pace(page, "Quick").locator("input")).toBeChecked();
+  await expect.poll(() => beatText(page), { timeout: 3000 }).toContain("Follow one read");
+  // And back: guided introduces the parts again.
+  await pace(page, "Guided").scrollIntoViewIfNeeded();
+  await pace(page, "Guided").click();
+  await expect.poll(() => beatText(page), { timeout: 3000 }).toContain("Users: 48 reads a second");
+});
+
+test("go deeper: three notes on the Recap, closed at the guided pace and open at the quick one", async ({ page }) => {
+  await page.goto("/learn/caching");
+  await page.getByRole("tab", { name: /Recap/ }).click();
+  const deeper = page.locator("details.deeper");
+  await expect(deeper).toHaveJSProperty("open", false);
+  await deeper.locator("summary").click();
+  await expect(deeper.locator("dt")).toHaveText(["Real numbers", "In production", "Not in this model"]);
+  await expect(deeper.locator("dd").first()).toBeVisible();
+  // At the quick pace it is open from the start.
+  await page.getByRole("tab").first().click();
+  await pace(page, "Quick").scrollIntoViewIfNeeded();
+  await pace(page, "Quick").click();
+  await page.getByRole("tab", { name: /Recap/ }).click();
+  await expect(page.locator("details.deeper")).toHaveJSProperty("open", true);
+});
+
+test("a lesson says who it is pitched at", async ({ page, isMobile }) => {
+  await page.goto("/learn/caching");
+  // A wide bar draws the level as bars beside the name; the panel says it in words where its chapter line shows.
+  if (!isMobile) await expect(page.locator(".bar .bar-level")).toHaveAttribute("aria-label", "Level: beginner");
+  else await expect(page.locator(".before-tag").first()).toContainText(/beginner/i);
+  // A beginner lesson says what its response time means in plain words.
+  await page.waitForTimeout(1500);
+  await page.locator(".compare .mx", { hasText: "Response time" }).click();
+  const pop = page.getByRole("dialog", { name: "Response time" });
+  await expect(pop).toContainText("95% of requests are answered faster than this.");
+  await expect(pop).not.toContainText("p95");
+});
+
 test("a glossary term opens its definition, and Show me points the stage at it", async ({ page, isMobile }) => {
   await page.goto("/learn/latency-and-throughput");
   // In the text on a desktop; on touch screens a chip in the panel, since a sentence can't hold a 40px target.

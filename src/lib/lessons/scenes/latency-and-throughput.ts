@@ -120,6 +120,11 @@ const latency: LessonScene = {
     seen: "Every web server, database and API has a fixed number of workers or connections.",
     rule: "Queues grow faster than traffic.",
   },
+  deeper: {
+    numbers: "With one worker and random arrivals, the average wait is about 1× the work time at 50% busy, 9× at 90% and 19× at 95%. More workers soften the curve; none remove it.",
+    production: "Teams size for the peak, not the average: autoscaling targets of 50–70% busy are common, and alarms watch the slowest 1% of responses, because an average hides the line.",
+    leaves: "Every request here costs about the same, and workers never slow each other down. Real servers share CPU, memory and locks, so response time starts to climb well before every worker is taken.",
+  },
 };
 
 export default latency;

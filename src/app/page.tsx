@@ -4,6 +4,7 @@ import { ChapterList } from "@/components/chapters";
 import { HeroScene } from "@/components/hero";
 import { Start } from "@/components/home-start";
 import { Journeys } from "@/components/journeys";
+import { PaceChoice } from "@/components/pace";
 import { ReadScene } from "@/components/read-scene";
 import { RouteMap } from "@/components/route-map";
 import { fastLane, LESSONS, liveLines, STORIES } from "@/lib/lessons";
@@ -65,6 +66,11 @@ export default function Home() {
         </div>
         <div className="fast-lane">
           <h3>Short on time? The interview fast lane</h3>
+          {/* For a reader who knows the parts: the same lessons, told without the introductions. */}
+          <div className="fast-pace">
+            <p>Know the parts already? Take every lesson at the quick pace: no introductions, and the scene stops only for your prediction and the break.</p>
+            <PaceChoice />
+          </div>
           <ol>
             {lane.map((e) => (
               <li key={e.slug} className={`line-${e.line}`}>

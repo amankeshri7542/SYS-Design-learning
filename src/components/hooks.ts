@@ -19,6 +19,9 @@ const reducedMotion = media("(prefers-reduced-motion: reduce)");
 /** The touch layouts of globals.css (phones, and anything with a coarse pointer): every control there is 40px or more. */
 const touch = media("(pointer: coarse), (max-width: 760px), (orientation: landscape) and (max-height: 520px)");
 
+/** Where a lesson's dock is full without the pace: touch layouts, and windows under 1180px. */
+const slim = media("(pointer: coarse), (max-width: 1179px), (orientation: landscape) and (max-height: 520px)");
+
 /** A first guess before the stage measures its box: "compact" on phones, "wide" elsewhere, null on the server. */
 export function useMode(): Mode | null {
   return useSyncExternalStore(
@@ -35,6 +38,11 @@ export function useReducedMotion(): boolean {
 /** True on touch layouts, where small inline targets give way to 40px ones. */
 export function useTouch(): boolean {
   return useSyncExternalStore(touch.subscribe, touch.get, () => false);
+}
+
+/** True where the dock has no room for the pace, which is then chosen in the panel. */
+export function useSlimDock(): boolean {
+  return useSyncExternalStore(slim.subscribe, slim.get, () => false);
 }
 
 /** True while the element is (nearly) on screen. */

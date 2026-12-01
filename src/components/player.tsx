@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { Focus } from "@/lib/lessons/beats";
-import { beatsOf, buildSteps, defaultsOf, headlineOf, isChoice, type FigureDef, type Knob, type Lesson, type PageNav, type RangeKnob, type Values } from "@/lib/lessons/types";
+import { beatsOf, buildSteps, defaultsOf, forLevel, headlineOf, isChoice, type FigureDef, type Knob, type Lesson, type PageNav, type RangeKnob, type Values } from "@/lib/lessons/types";
 import type { Sim } from "@/lib/sim/engine";
 import type { MetricSpec } from "@/lib/sim/metrics";
 import { BACK, BarLine, BarTitle, FORWARD } from "./bar";
@@ -11,9 +11,10 @@ import { PredictCard, useBeats } from "./beats";
 import { BeatStrip } from "./strip";
 import { record, secondsOpen } from "@/lib/record";
 import { useFollow } from "./follow";
-import { useTouch } from "./hooks";
+import { useSlimDock, useTouch } from "./hooks";
 import { useVisited } from "./visited";
 import { KeyPopover } from "./key";
+import { PaceSwitch, usePace, type Pace } from "./pace";
 import { ArrowIcon, BoltIcon, Clock, Compare, MetricSummary, Transport, useLiveSims } from "./live";
 import { Shell, usePlayerKeys } from "./shell";
 import { Stage } from "./stage";
@@ -40,7 +41,9 @@ const TONE: Record<FigureDef["tone"], string> = {
  * Each step walks through its beats: the parts first, then what to watch, each pointed at on the stage. Next brings on
  * the next beat (or lets a paused one go), and moves to the next step once the beats are done.
  */
-export function LessonPlayer({ lesson, nav }: { lesson: Lesson; nav: PageNav }) {
+export function LessonPlayer({ lesson: told, nav }: { lesson: Lesson; nav: PageNav }) {
+  // As its level reads it: a beginner lesson leaves a statistic's name out of what a number means.
+  const lesson = useMemo(() => forLevel(told), [told]);
   const slug = lesson.slug;
   const figs = lesson.figures;
   const { line, prev, next } = nav;
@@ -53,7 +56,8 @@ export function LessonPlayer({ lesson, nav }: { lesson: Lesson; nav: PageNav }) 
   const shownRef = useRef(shown);
   shownRef.current = shown;
 
-  const beats = useBeats(lesson, step);
+  const [pace, setPace] = usePace();
+  const beats = useBeats(lesson, step, pace === "quick");
   const follow = useFollow();
   const followRef = useRef(follow);
   followRef.current = follow;
@@ -88,6 +92,13 @@ export function LessonPlayer({ lesson, nav }: { lesson: Lesson; nav: PageNav }) 
     live.refresh();
   };
   const b = beats.bind(live, { run: runFault, isOn });
+  // A change of pace tells the lesson again from its first moment: a scene half told one way can't be finished the other.
+  const choosePace = (p: Pace) => {
+    if (p === pace) return;
+    record("pace", { to: p });
+    setPace(p);
+    live.restart();
+  };
   const narrated = useMemo(() => figs.some((f) => beatsOf(f).length), [figs]);
 
   const toggle = () => {
@@ -135,6 +146,7 @@ export function LessonPlayer({ lesson, nav }: { lesson: Lesson; nav: PageNav }) 
   // A beat that says "follow one" starts following, once, as it fires (not when it is shown again). Not on touch
   // layouts: there the flight strip would cover the strip that carries the beats, so the beat invites the tap instead.
   const touch = useTouch();
+  const slim = useSlimDock();
   const followCue = b.beat?.follow && b.announce && !touch ? `${step}:${b.beat.id}` : null;
   const toggleRef = useRef(toggleFollow);
   toggleRef.current = toggleFollow;
@@ -282,7 +294,7 @@ export function LessonPlayer({ lesson, nav }: { lesson: Lesson; nav: PageNav }) 
             <div id="step-panel" role="tabpanel" aria-labelledby={`tab-${step}`} className="step" key={step}>
               {step < last ? (
                 <>
-                  {step === 0 && (nav.before || nav.chapter) && <Before from={nav.before} chapter={nav.chapter} />}
+                  {step === 0 && (nav.before || nav.chapter) && <Before from={nav.before} chapter={nav.chapter} level={lesson.level} />}
                   {step === 0 && lesson.hook && (
                     <p className="hook">
                       <Rich text={lesson.hook} />
@@ -347,6 +359,7 @@ export function LessonPlayer({ lesson, nav }: { lesson: Lesson; nav: PageNav }) 
                     after={nav.after}
                     chapter={nav.chapter}
                     predicted={b.predict && b.predict.answer != null ? b.predict.answer === b.predict.def.answer : undefined}
+                    deep={pace === "quick"}
                     onWrong={(f) => b.show(f, 6000)}
                   />
                 </Suspense>
@@ -354,11 +367,20 @@ export function LessonPlayer({ lesson, nav }: { lesson: Lesson; nav: PageNav }) 
             </div>
           </>
         }
-        pinned={<Compare metrics={metrics} verdict={verdict} columns={columns} spot={focus?.metric} why={b.why} />}
+        pinned={
+          <>
+            <Compare metrics={metrics} verdict={verdict} columns={columns} spot={focus?.metric} why={b.why} />
+            {/* Where the dock has no room for the pace (a phone, a narrow window) it is chosen here, under the numbers:
+                above them it would push the table a tap on the headline number brings into view back out of it. */}
+            {slim && <PaceSwitch pace={pace} name="pace-panel" onChange={choosePace} />}
+          </>
+        }
         dock={
           <>
             <Transport live={{ ...live, toggle, step: step1 }} />
             <Clock live={live} />
+            {/* How the lesson is told sits with how it plays, where the dock has room for it (else it is in the panel). */}
+            {!slim && <PaceSwitch pace={pace} onChange={choosePace} />}
             <button
               type="button"
               className={`btn btn-follow${follow.active ? " on" : ""}`}
@@ -418,7 +440,7 @@ export function LessonPlayer({ lesson, nav }: { lesson: Lesson; nav: PageNav }) 
  * (or the stop before), in that lesson's own rule, so each stop begins where another ended. Until that lesson has been
  * seen it reads as advice, not as memory.
  */
-function Before({ from, chapter }: { from?: PageNav["before"]; chapter?: PageNav["chapter"] }) {
+function Before({ from, chapter, level }: { from?: PageNav["before"]; chapter?: PageNav["chapter"]; level: Lesson["level"] }) {
   const { visited, ready } = useVisited();
   const seen = !ready || !from || visited.has(from.slug);
   return (
@@ -426,7 +448,7 @@ function Before({ from, chapter }: { from?: PageNav["before"]; chapter?: PageNav
       {chapter && (
         <p>
           <span className="before-tag">
-            Chapter {chapter.n} · stop {chapter.at} of {chapter.stops}
+            Chapter {chapter.n} · stop {chapter.at} of {chapter.stops} · {level}
           </span>
           <span>{chapter.name}</span>
         </p>

@@ -114,6 +114,11 @@ const scaling: LessonScene = {
     seen: "Web tiers, stateless APIs and worker fleets all scale out. Big databases often scale up first.",
     rule: "Many small servers beat one big one.",
   },
+  deeper: {
+    numbers: "Up goes a long way: the largest cloud machines have hundreds of cores and terabytes of memory. Within one machine family, twice the size costs about twice as much, so the choice is rarely about price.",
+    production: "Stateless tiers usually run three or more copies in separate zones, sized so the rest can carry the peak with one gone. Databases more often scale up first, then add replicas.",
+    leaves: "The eight workers do the same total work either way. A real fleet also pays for a balancer and for moving sessions out of memory; a real big machine can take minutes to restart, with everything down.",
+  },
 };
 
 export default scaling;

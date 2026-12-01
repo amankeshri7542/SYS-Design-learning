@@ -107,6 +107,11 @@ const balancing: LessonScene = {
     seen: "Nginx, HAProxy, AWS ALB, Envoy, and Kubernetes Services.",
     rule: "Share the work, not just the servers.",
   },
+  deeper: {
+    numbers: "A software balancer adds well under a millisecond, and one machine passes tens of thousands of requests a second. It is rarely the slow part. It is the part everything depends on.",
+    production: "Taking servers in turn is the usual default (Nginx, HAProxy). When request costs vary, fewest connections, or the less busy of two servers picked at random, spreads work better. Balancers run at least in pairs.",
+    leaves: "This balancer never fails and sees each server's load exactly. Real fleets run several balancers that don't share counts, work from slightly old information, and carry long-lived connections that pin load where it started.",
+  },
 };
 
 export default balancing;

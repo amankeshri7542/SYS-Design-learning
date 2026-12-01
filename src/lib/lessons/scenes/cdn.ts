@@ -141,6 +141,11 @@ const cdn: LessonScene = {
     seen: "Cloudflare, Akamai, Fastly, and Amazon CloudFront.",
     rule: "Move the copy, not the user.",
   },
+  deeper: {
+    numbers: "Light in fibre covers about 200 km per millisecond, so New York to Tokyo and back is over 100 ms before any work. A new secure connection costs two or more such round trips before the request is even sent.",
+    production: "Files that never change get a new name per version and a lifetime of a year, so nothing needs purging. Pages get seconds to minutes. The origin's Cache-Control header tells each edge what it may keep.",
+    leaves: "Every response here can be shared, and there are only fourteen items. Real traffic has a long tail of items an edge sees once, plus private pages that can't be cached at all. Edges also absorb attacks.",
+  },
 };
 
 export default cdn;

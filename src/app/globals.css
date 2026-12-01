@@ -1432,6 +1432,23 @@ main:has(> .site-head) {
   letter-spacing: -0.01em;
 }
 
+/* The pace, offered where a reader in a hurry looks: one line of what it does, and the choice. */
+.fast-pace {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+  margin: 0 0 var(--sp-4);
+  color: var(--ink-2);
+  font-size: var(--fs-ui);
+}
+
+.fast-pace p {
+  flex: 1 1 320px;
+  max-width: 62ch;
+  margin: 0;
+}
+
 .fast-lane ol {
   columns: 4 220px;
   column-gap: var(--sp-6);
@@ -2712,6 +2729,58 @@ main:has(> .site-head) {
   display: flex;
   flex: none;
   gap: 2px;
+}
+
+/* Who a lesson is pitched at, beside its name: one, two or three bars. Ink, never a dot colour. */
+.bar-level {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+}
+
+.bar-level i {
+  width: 3px;
+  border-radius: 1px;
+  background: var(--rule);
+}
+
+.bar-level i:nth-child(1) {
+  height: 5px;
+}
+
+.bar-level i:nth-child(2) {
+  height: 8px;
+}
+
+.bar-level i:nth-child(3) {
+  height: 11px;
+}
+
+.bar-level i:nth-child(1),
+.bar-level[data-level="intermediate"] i:nth-child(2),
+.bar-level[data-level="advanced"] i {
+  background: var(--ink-2);
+}
+
+/* The pace (guided or quick), with the controls that play the scene: the same control as a choice knob, a little shorter. */
+.dock .pace span {
+  min-height: 28px;
+  padding: 0 10px;
+}
+
+/* Where the dock has no room for it (a touch layout, a narrow window), it is chosen at the foot of the panel, under the
+   numbers. */
+.panel-pin > .pace {
+  margin-top: 10px;
+}
+
+/* A phone's bar has no room for the level's bars: its panel says the level in words. */
+@media (max-width: 760px) {
+  .bar-level {
+    display: none;
+  }
 }
 
 /* The shell before a lesson's scenes arrive (a client navigation that wasn't fetched ahead): the same frame, empty. */
@@ -4015,6 +4084,41 @@ main:has(> .site-head) {
 
 .takeaways dd {
   margin: 4px 0 0;
+  color: var(--ink-2);
+  font-size: var(--fs-body);
+  line-height: 1.5;
+}
+
+/* Go deeper: past the lesson, for a reader who wants it. A plain disclosure, closed for a first meeting and open at
+   the quick pace. */
+.deeper {
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-card);
+}
+
+.deeper summary {
+  width: fit-content;
+  color: var(--ink);
+  font: 700 var(--fs-ui) var(--font-body);
+  cursor: pointer;
+}
+
+.deeper dl {
+  display: grid;
+  gap: 12px;
+  margin: 10px 0 0;
+}
+
+.deeper dt {
+  color: var(--lc-ink);
+  font: 700 11px/1.4 var(--font-mono);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.deeper dd {
+  margin: 3px 0 0;
   color: var(--ink-2);
   font-size: var(--fs-body);
   line-height: 1.5;
@@ -5787,9 +5891,11 @@ main:has(> .site-head) {
     min-height: 40px;
   }
   .toggle,
+  .deeper summary,
   .story-hint summary {
     min-height: 40px;
   }
+  .deeper summary,
   .story-hint summary {
     display: flex;
     align-items: center;
