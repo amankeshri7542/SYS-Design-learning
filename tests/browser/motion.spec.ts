@@ -208,6 +208,56 @@ test("the scene builds in along the flow once, and the next lesson builds only w
   await expect(page.locator(".theatre .node.known").first()).toBeAttached();
 });
 
+/** The animations of a page-to-page transition, once one is running: `layer animation duration+delay`. */
+const pageTransition = async (page: Page) =>
+  (
+    await page.waitForFunction(
+      () => {
+        const all = document
+          .getAnimations()
+          .filter((a) => (a.effect as KeyframeEffect).pseudoElement?.startsWith("::view-transition"))
+          .map((a) => {
+            const t = a.effect!.getTiming();
+            return `${(a.effect as KeyframeEffect).pseudoElement} ${(a as CSSAnimation).animationName} ${t.duration}+${t.delay}`;
+          });
+        return all.length ? all : null;
+      },
+      null,
+      { polling: "raf", timeout: 8000 },
+    )
+  ).jsonValue();
+
+test("lesson to lesson: the name leaves and arrives on the two beats while the page cross-fades", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  await page.goto("/learn/load-balancing");
+  await expect(page.locator(".theatre .stage")).not.toHaveAttribute("data-intro", { timeout: 4000 });
+  await page.getByRole("link", { name: /Next lesson/ }).click();
+  const forward = await pageTransition(page);
+  expect(forward).toContain("::view-transition-old(stop) title-out 160+0");
+  expect(forward).toContain("::view-transition-new(stop) title-in 240+120");
+  expect(forward).toContain("::view-transition-old(root) leave 160+0");
+  await expect(page).toHaveURL(/health-checks$/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Health checks");
+  // The page stays live under the transition: its stage is there to press as soon as it lands.
+  await expect(page.locator('.theatre .stage:not([data-mode="auto"])')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("map to lesson: a station's card hands its name to the lesson's bar", async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 1440) <= 900, "the poster is for wide screens");
+  await page.goto("/");
+  await page.locator(".route-poster").scrollIntoViewIfNeeded();
+  await page.locator('.station[href="/learn/cdn"]').hover();
+  await expect(page.locator(".preview .preview-title")).toHaveText("Content delivery networks");
+  await page.locator('.station[href="/learn/cdn"]').click();
+  const open = await pageTransition(page);
+  // One thing, moving: the shared name's own layer animates from the card to the bar.
+  expect((open ?? []).some((a) => a.startsWith("::view-transition-group(stop) "))).toBe(true);
+  await expect(page).toHaveURL(/cdn$/);
+});
+
 test("R2: an open breaker slides its pill to open and breaks the payments rail", async ({ page }) => {
   await page.goto("/learn/circuit-breakers");
   await page.getByRole("tab").nth(1).click();

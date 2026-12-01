@@ -62,7 +62,7 @@ export default function Home() {
           <ol>
             {lane.map((e) => (
               <li key={e.slug} className={`line-${e.line}`}>
-                <Link href={`/learn/${e.slug}`}>
+                <Link href={`/learn/${e.slug}`} transitionTypes={["nav-forward"]}>
                   <span className="stop-code">{e.code}</span> {e.title}
                 </Link>
               </li>

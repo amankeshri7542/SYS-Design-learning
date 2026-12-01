@@ -6,6 +6,7 @@ import { COURSE, LEVELS, STORIES, isReady, lessonsOn, lineOf, liveLines, nextFor
 import type { LessonMeta, Level, Line, LineId } from "@/lib/lessons/types";
 import { tagsOf } from "@/lib/lessons/words";
 import { DUR, HOLD } from "@/lib/motion";
+import { FORWARD, OPEN } from "./bar";
 import { useLeaving, useReducedMotion } from "./hooks";
 import { StationPreview, type PreviewSpot } from "./station-preview";
 import { useVisited } from "./visited";
@@ -248,6 +249,7 @@ function RoutePoster({ visited, next }: { visited: Set<string>; next?: LessonMet
                   <Link
                     key={meta.slug}
                     href={`/learn/${meta.slug}`}
+                    transitionTypes={OPEN}
                     className={`station${seen ? " seen" : ""}${ready ? "" : " early"}${here ? " next" : ""}`}
                     aria-label={stationName(meta, seen, ready, here)}
                     {...handlers(meta)}
@@ -288,6 +290,7 @@ function RoutePoster({ visited, next }: { visited: Set<string>; next?: LessonMet
                 {on && route.map((p) => <circle key={p.meta.slug} cx={p.x} cy={p.y} r="17" className="journey-stop" />)}
                 <Link
                   href={`/learn/${j.meta.slug}`}
+                  transitionTypes={OPEN}
                   className={`terminal${seen ? " seen" : ""}${ready ? "" : " early"}`}
                   aria-label={stationName(j.meta, seen, ready, false)}
                   {...handlers(j.meta, j.meta.slug)}
@@ -412,7 +415,7 @@ function RouteBoard({ visited, next }: { visited: Set<string>; next?: LessonMeta
                     const here = next?.slug === e.slug;
                     return (
                       <li key={e.slug}>
-                        <Link href={`/learn/${e.slug}`} className={`${visited.has(e.slug) ? "seen" : ""}${ready ? "" : " early"}`}>
+                        <Link href={`/learn/${e.slug}`} transitionTypes={FORWARD} className={`${visited.has(e.slug) ? "seen" : ""}${ready ? "" : " early"}`}>
                           <span className="stop-dot" aria-hidden="true" />
                           <span className="stop-code">{e.code}</span>
                           <span className="stop-text">

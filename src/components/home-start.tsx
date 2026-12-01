@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { COURSE, lessonsOn, liveLines, nextFor } from "@/lib/lessons";
 import type { LessonMeta } from "@/lib/lessons/types";
+import { FORWARD } from "./bar";
 import { ArrowIcon } from "./live";
 import { useVisited } from "./visited";
 
@@ -25,7 +26,7 @@ export function Start() {
       <>
         <div className="cta">
           {next ? (
-            <Link className="btn-primary" href={`/learn/${next.slug}`}>
+            <Link className="btn-primary" href={`/learn/${next.slug}`} transitionTypes={FORWARD}>
               Continue: {next.title}
               <span className="cta-min">{next.minutes} min</span>
               <ArrowIcon />
@@ -61,7 +62,7 @@ export function Start() {
         ))}
       </ol>
       <div className="cta">
-        <Link className="btn-primary" href={`/learn/${next.slug}`}>
+        <Link className="btn-primary" href={`/learn/${next.slug}`} transitionTypes={FORWARD}>
           {started ? "Continue" : "Start"}: {next.title}
           <span className="cta-min">{next.minutes} min</span>
           <ArrowIcon />
@@ -91,7 +92,7 @@ function MineLink() {
 function RideStop({ s, seen, next }: { s: LessonMeta; seen: boolean; next: boolean }) {
   return (
     <li className={`line-${s.line}${seen ? " seen" : ""}${next ? " next" : ""}`}>
-      <Link href={`/learn/${s.slug}`}>
+      <Link href={`/learn/${s.slug}`} transitionTypes={FORWARD}>
         <span className="ride-dot" aria-hidden="true" />
         <span className="ride-code">{s.code}</span>
         <span className="ride-name">{s.title}</span>
@@ -119,7 +120,7 @@ export function LineIndex() {
         return (
           <li key={line.id} className={`line-${line.id}`}>
             {/* Its name starts with the words it shows, so a voice user can say what they see. */}
-            <Link href={`/learn/${to.slug}`}>
+            <Link href={`/learn/${to.slug}`} transitionTypes={FORWARD}>
               <span className="roundel-sm" aria-hidden="true">
                 {line.letter}
               </span>

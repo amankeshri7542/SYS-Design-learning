@@ -1,11 +1,12 @@
 "use client";
 
-import { Suspense, use, useMemo } from "react";
+import { Suspense, ViewTransition, use, useMemo } from "react";
 import { LEVELS, prerequisitesOf } from "@/lib/lessons";
 import { loadScene } from "@/lib/lessons/scenes";
 import { loadStory } from "@/lib/lessons/stories";
 import { defaultsOf, type LessonMeta } from "@/lib/lessons/types";
 import { whyOf } from "@/lib/lessons/words";
+import { STOP } from "./bar";
 import { MiniScene } from "./mini-scene";
 
 /** Where a preview sits, in px inside the map, and which side of its station it is on. */
@@ -31,7 +32,15 @@ export function StationPreview({ meta, spot, ready, leaving = false }: { meta: L
           {level.name} · {meta.minutes} min
         </span>
       </p>
-      <h3 className="preview-title">{meta.title}</h3>
+      {/* The lesson's bar takes this name over when the station is opened (`BarTitle` shares its transition name). A card
+          on its way out gives the name up, so two cards never claim it at once. */}
+      {leaving ? (
+        <h3 className="preview-title">{meta.title}</h3>
+      ) : (
+        <ViewTransition name={STOP} share="morph" default="none">
+          <h3 className="preview-title">{meta.title}</h3>
+        </ViewTransition>
+      )}
       <div className="preview-scene">
         <Suspense fallback={<div className="mini-scene" />}>
           {meta.kind === "story" ? <StoryScene meta={meta} /> : <LessonScene meta={meta} />}

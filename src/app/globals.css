@@ -1380,6 +1380,8 @@ main:has(> .site-head) {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  /* Another journey's words arrive as a step's do. */
+  animation: step-in var(--dur-base) var(--ease-out) both;
 }
 
 .journey-title {
@@ -2565,6 +2567,60 @@ main:has(> .site-head) {
   background: var(--surface);
 }
 
+/* ---- Page to page (React's ViewTransition; `bar.tsx`). The page behind cross-fades on the two beats of every other
+   change; a lesson's name leaves and arrives in the direction of travel; a name two pages share (a station's card on
+   the map and the lesson it opens) moves from one place to the other. Presses go through to the page underneath. */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-old(root) {
+  animation: leave var(--dur-exit) var(--ease-exit) both;
+}
+
+::view-transition-new(root) {
+  animation: fade-in var(--dur-base) var(--ease-out) both;
+}
+
+::view-transition-group(*) {
+  animation-duration: var(--dur-base);
+  animation-timing-function: var(--ease-out);
+}
+
+::view-transition-old(.nav-forward) {
+  --to: -28px;
+  animation: title-out var(--dur-exit) var(--ease-exit) both;
+}
+
+::view-transition-new(.nav-forward) {
+  --from: 28px;
+  animation: title-in var(--dur-base) var(--ease-out) var(--beat) both;
+}
+
+::view-transition-old(.nav-back) {
+  --to: 28px;
+  animation: title-out var(--dur-exit) var(--ease-exit) both;
+}
+
+::view-transition-new(.nav-back) {
+  --from: -28px;
+  animation: title-in var(--dur-base) var(--ease-out) var(--beat) both;
+}
+
+@keyframes title-out {
+  to {
+    opacity: 0;
+    translate: var(--to) 0;
+  }
+}
+
+@keyframes title-in {
+  from {
+    opacity: 0;
+    translate: var(--from) 0;
+  }
+}
+
 /* The theatre holds one sheet: the beat strip along its top edge and the stage. Following a request, the flight strip
    takes the beat strip's row. */
 .theatre {
@@ -3522,10 +3578,20 @@ main:has(> .site-head) {
   color: var(--on-good);
 }
 
+/* A step's words arrive on the second beat of the switch, after the stage has begun to move (the first beat is the
+   old step's: it is gone at once, so the panel is never two steps deep). */
 .step {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  animation: step-in var(--dur-base) var(--ease-out) var(--beat) both;
+}
+
+/* What takes a place in the panel after the step is on screen (the prediction, the Recap's cards, the list to watch)
+   arrives the way the step did, rather than cutting in. */
+.card.predict,
+.takeaways,
+.watch {
   animation: step-in var(--dur-base) var(--ease-out) both;
 }
 
@@ -5419,6 +5485,12 @@ main:has(> .site-head) {
   *::after {
     animation: none !important;
     transition: none !important;
+  }
+  /* The rule above does not reach a page-to-page transition's own layers. */
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }
 

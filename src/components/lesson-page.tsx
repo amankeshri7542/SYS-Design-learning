@@ -6,7 +6,7 @@ import { loadStory } from "@/lib/lessons/stories";
 import type { Lesson, LessonMeta, PageNav } from "@/lib/lessons/types";
 import type { Term } from "@/lib/glossary";
 import { loadModules, type ModuleName } from "@/lib/sim/engine/core";
-import { Brand } from "./brand";
+import { BarLead, BarLine, BarTitle } from "./bar";
 import { TermDefs } from "./term-defs";
 import { MarkVisited } from "./visited";
 
@@ -24,7 +24,7 @@ export function LessonPage({ nav, why, terms, needs }: { nav: PageNav; why: stri
     <TermDefs terms={terms}>
       {/* The visit counts from the moment the page opens, not once its scenes arrive. */}
       <MarkVisited slug={meta.slug} />
-      <Suspense fallback={<ShellSkeleton meta={meta} why={why} />}>
+      <Suspense fallback={<ShellSkeleton nav={nav} why={why} />}>
         {meta.kind === "story" ? <LoadedStory nav={nav} why={why} needs={needs} /> : <LoadedLesson nav={nav} why={why} needs={needs} />}
       </Suspense>
     </TermDefs>
@@ -65,18 +65,18 @@ function useFetchNext(next: LessonMeta | undefined) {
 }
 
 /**
- * The player's frame, before its scenes have arrived: the bar with the lesson's name, an empty sheet and an empty dock.
+ * The player's frame, before its scenes have arrived: the bar with the lesson's line and name, an empty sheet and an empty dock.
  * Its parts have names of their own, so nothing that looks for the player's stage or heading finds this instead.
  */
-function ShellSkeleton({ meta, why }: { meta: LessonMeta; why: string }) {
+function ShellSkeleton({ nav, why }: { nav: PageNav; why: string }) {
+  const { meta } = nav;
   return (
     <div className={`shell line-${meta.line} shell-skeleton`} aria-busy="true" inert>
-      <div className="sk-bar">
-        <Brand compact />
-        <p className="bar-title">
-          <span className="bar-code">{meta.code}</span>
-          <span className="bar-name">{meta.title}</span>
-        </p>
+      {/* The bar as the lesson will draw it (the same parts, in the same places), so the lesson's arrival moves nothing. */}
+      <div className="bar sk-bar">
+        <BarLead />
+        <BarLine nav={nav} />
+        <BarTitle nav={nav} why={why} heading={false} />
       </div>
       <div className="sk-theatre">
         <div className="sk-sheet" />

@@ -7,6 +7,7 @@ import type { LessonMeta, PageNav, Values } from "@/lib/lessons/types";
 import type { Sim } from "@/lib/sim/engine";
 import { formatMetric, formatTarget, measure } from "@/lib/sim/metrics";
 import { record } from "@/lib/record";
+import { BACK, BarLine, BarTitle, FORWARD } from "./bar";
 import { BeatStrip } from "./strip";
 import { KeyPopover } from "./key";
 import { ArrowIcon, Clock, Transport, freshNote, useLiveSims } from "./live";
@@ -84,26 +85,19 @@ export function StoryPlayer({ meta, nav, why, def }: { meta: LessonMeta; nav: Pa
       rootRef={live.rootRef as React.Ref<HTMLDivElement>}
       bar={
         <>
-          <nav className="bar-line" aria-label="Journeys">
-            <Link href="/#journeys" className="roundel-sm" aria-label="Journeys" title="Journeys">
-              ★
-            </Link>
-          </nav>
-          <h1 className="bar-title" title={why}>
-            <span className="bar-code">{meta.code}</span>
-            <span className="bar-name">{meta.title}</span>
-          </h1>
+          <BarLine nav={nav} />
+          <BarTitle nav={nav} why={why} />
           <KeyPopover />
           <span className="bar-arrows">
             {prev ? (
-              <Link href={`/learn/${prev.slug}`} className="icon-link" aria-label={`Previous lesson: ${prev.title}`} title={`${prev.code} ${prev.title}`}>
+              <Link href={`/learn/${prev.slug}`} className="icon-link" aria-label={`Previous lesson: ${prev.title}`} title={`${prev.code} ${prev.title}`} transitionTypes={BACK}>
                 <ArrowIcon dir="left" />
               </Link>
             ) : (
               <span />
             )}
             {next && (
-              <Link href={`/learn/${next.slug}`} className="icon-link" aria-label={`Next lesson: ${next.title}`} title={`${next.code} ${next.title}`}>
+              <Link href={`/learn/${next.slug}`} className="icon-link" aria-label={`Next lesson: ${next.title}`} title={`${next.code} ${next.title}`} transitionTypes={FORWARD}>
                 <ArrowIcon />
               </Link>
             )}

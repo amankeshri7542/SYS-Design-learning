@@ -6,6 +6,7 @@ import type { Focus } from "@/lib/lessons/beats";
 import { beatsOf, buildSteps, defaultsOf, headlineOf, isChoice, type FigureDef, type Knob, type Lesson, type PageNav, type RangeKnob, type Values } from "@/lib/lessons/types";
 import type { Sim } from "@/lib/sim/engine";
 import type { MetricSpec } from "@/lib/sim/metrics";
+import { BACK, BarLine, BarTitle, FORWARD } from "./bar";
 import { PredictCard, useBeats } from "./beats";
 import { BeatStrip } from "./strip";
 import { record, secondsOpen } from "@/lib/record";
@@ -177,35 +178,19 @@ export function LessonPlayer({ lesson, nav }: { lesson: Lesson; nav: PageNav }) 
         rootRef={live.rootRef as React.Ref<HTMLDivElement>}
         bar={
           <>
-            <nav className="bar-line" aria-label={`${line.name} line`}>
-              <Link href="/#route" className="roundel-sm" aria-label="Route map" title={`${line.name} line · route map`}>
-                {line.letter}
-              </Link>
-              <ol className="bar-stops">
-                {nav.stations.map((s) => (
-                  <li key={s.slug}>
-                    <Link href={`/learn/${s.slug}`} aria-current={s.slug === slug ? "page" : undefined} title={s.title}>
-                      {s.code}
-                    </Link>
-                  </li>
-                ))}
-              </ol>
-            </nav>
-            <h1 className="bar-title" title={lesson.why}>
-              <span className="bar-code">{lesson.code}</span>
-              <span className="bar-name">{lesson.title}</span>
-            </h1>
+            <BarLine nav={nav} />
+            <BarTitle nav={nav} why={lesson.why} />
             <KeyPopover dots={fig.key ?? lesson.dots} />
             <span className="bar-arrows">
               {prev ? (
-                <Link href={`/learn/${prev.slug}`} className="icon-link" aria-label={`Previous lesson: ${prev.title}`} title={`${prev.code} ${prev.title}`}>
+                <Link href={`/learn/${prev.slug}`} className="icon-link" aria-label={`Previous lesson: ${prev.title}`} title={`${prev.code} ${prev.title}`} transitionTypes={BACK}>
                   <ArrowIcon dir="left" />
                 </Link>
               ) : (
                 <span />
               )}
               {next && (
-                <Link href={`/learn/${next.slug}`} className="icon-link" aria-label={`Next lesson: ${next.title}`} title={`${next.code} ${next.title}`}>
+                <Link href={`/learn/${next.slug}`} className="icon-link" aria-label={`Next lesson: ${next.title}`} title={`${next.code} ${next.title}`} transitionTypes={FORWARD}>
                   <ArrowIcon />
                 </Link>
               )}
@@ -371,7 +356,7 @@ export function LessonPlayer({ lesson, nav }: { lesson: Lesson; nav: PageNav }) 
                 <NextLabel b={b} breakLabel={breakLabel} next={nextLabel} />
               </button>
             ) : next ? (
-              <Link href={`/learn/${next.slug}`} className="btn-primary btn-next" onClick={() => record("next", { to: next.slug })}>
+              <Link href={`/learn/${next.slug}`} className="btn-primary btn-next" transitionTypes={FORWARD} onClick={() => record("next", { to: next.slug })}>
                 <span className="btn-next-label">
                   <span className="when-wide">Next stop: </span>
                   {next.code} {next.title}

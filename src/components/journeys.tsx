@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, use, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { Suspense, use, useDeferredValue, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { STORIES, prerequisitesOf } from "@/lib/lessons";
 import { loadStory } from "@/lib/lessons/stories";
 import type { LessonMeta } from "@/lib/lessons/types";
 import { whyOf } from "@/lib/lessons/words";
+import { FORWARD } from "./bar";
 import { ArrowIcon } from "./live";
 import { StoryScene } from "./station-preview";
 import { useVisited } from "./visited";
@@ -22,6 +23,9 @@ export function Journeys() {
   const [pick, setPick] = useState<string | null>(null);
   const meta = STORIES.find((s) => s.slug === pick) ?? STORIES.find((s) => !visited.has(s.slug)) ?? STORIES[0];
   const i = LIST.indexOf(meta);
+  // The scene on show changes once the next journey's is ready to run: the tab and the words answer at once, and the
+  // stage is never blank between two journeys.
+  const shown = useDeferredValue(meta);
   // The tabs pattern, down a column: arrow keys (wrapping), Home and End.
   const onKey = (e: KeyboardEvent) => {
     const to = { ArrowDown: i + 1, ArrowRight: i + 1, ArrowUp: i - 1, ArrowLeft: i - 1, Home: 0, End: LIST.length - 1 }[e.key];
@@ -56,14 +60,14 @@ export function Journeys() {
         <figure className="journey-scene">
           <div className="sheet">
             <Suspense fallback={<div className="mini-scene" />}>
-              <StoryScene key={meta.slug} meta={meta} />
+              <StoryScene key={shown.slug} meta={shown} />
             </Suspense>
           </div>
           <Suspense fallback={<figcaption>&nbsp;</figcaption>}>
-            <SceneCaption meta={meta} />
+            <SceneCaption meta={shown} />
           </Suspense>
         </figure>
-        <div className="journey-copy">
+        <div className="journey-copy" key={meta.slug}>
           <h3 className="journey-title">
             <span className="code-chip">{meta.code}</span> {meta.title}
           </h3>
@@ -72,7 +76,7 @@ export function Journeys() {
           <ol className="ride-stops journey-rides" style={{ "--n": prerequisitesOf(meta.slug).length } as CSSProperties}>
             {prerequisitesOf(meta.slug).map((s) => (
               <li key={s.slug} className={`line-${s.line}${visited.has(s.slug) ? " seen" : ""}`}>
-                <Link href={`/learn/${s.slug}`}>
+                <Link href={`/learn/${s.slug}`} transitionTypes={FORWARD}>
                   <span className="ride-dot" aria-hidden="true" />
                   <span className="ride-code">{s.code}</span>
                   <span className="ride-name">{s.title}</span>
@@ -82,7 +86,7 @@ export function Journeys() {
             ))}
           </ol>
           <div className="journey-go">
-            <Link className="btn-primary" href={`/learn/${meta.slug}`}>
+            <Link className="btn-primary" href={`/learn/${meta.slug}`} transitionTypes={FORWARD}>
               Ride it <ArrowIcon />
             </Link>
             <Suspense fallback={<span className="journey-facts">about {meta.minutes} min</span>}>
