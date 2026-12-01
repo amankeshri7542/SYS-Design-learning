@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-// The day and night token blocks at the top of globals.css, read as name → hex colour.
+// The night (default) and day token blocks at the top of globals.css, read as name → hex colour.
 const css = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
 
 function block(from: number) {
@@ -16,8 +16,9 @@ function tokens(body: string) {
   return out;
 }
 
-const day = tokens(block(0));
-const night = tokens(block(css.indexOf("@media (prefers-color-scheme: dark)")));
+const DAY = ':root[data-theme="day"]';
+const night = tokens(block(0));
+const day = tokens(block(css.indexOf(DAY)));
 const THEMES = [
   ["day", day],
   ["night", night],
@@ -61,10 +62,11 @@ const TEXT = ["ink", "ink-2", "muted", "t-ok", "t-warn", "t-bad", "t-stale", "t-
 const LINES = ["networking", "foundations", "caching", "data", "async", "resilience", "operating", "stories"];
 const DOTS = ["dot-req", "dot-slow", "dot-ok", "dot-stale", "dot-turned", "dot-err"];
 
-test("the night edition redefines every colour the day edition sets", () => {
-  assert.ok(day.size > 40, "the day block was found");
-  const missing = [...day.keys()].filter((k) => !night.has(k));
+test("the day edition redefines every colour the night edition sets", () => {
+  assert.ok(css.indexOf(DAY) > 0 && night.size > 40 && day.size > 40, "both blocks were found");
+  const missing = [...night.keys()].filter((k) => !day.has(k));
   assert.deepEqual(missing, []);
+  assert.deepEqual([...day.keys()].filter((k) => !night.has(k)), [], "the day edition sets nothing the night one lacks");
 });
 
 for (const [theme, t] of THEMES) {
@@ -75,8 +77,20 @@ for (const [theme, t] of THEMES) {
   test(`${theme}: buttons, badges and filled tones carry their text at 4.5:1`, () => {
     check(t, theme, "on-accent", "accent", 4.5);
     check(t, theme, "on-accent", "accent-hover", 4.5);
-    for (const tone of ["bad", "warn", "good", "stale"]) check(t, theme, `on-${tone}`, tone, 4.5);
+    for (const tone of ["bad", "warn", "good", "stale", "hi"]) check(t, theme, `on-${tone}`, tone, 4.5);
     check(t, theme, "paper", "ink", 4.5);
+  });
+
+  test(`${theme}: the brand's colours read as text, and the focus ring shows on the page (3:1)`, () => {
+    for (const bg of SURFACES) for (const fg of ["accent-ink", "hi-ink"]) check(t, theme, fg, bg, 4.5);
+    for (const bg of ["paper", "surface"]) check(t, theme, "accent", bg, 3);
+    // Neither brand colour can be mistaken for a dot.
+    for (const c of ["accent", "hi"]) {
+      for (const dot of DOTS) {
+        const d = deltaE(t.get(c)!, t.get(dot)!);
+        assert.ok(d >= 25, `${theme}: --${c} vs --${dot} differ by ΔE ${d.toFixed(0)}, needs 25`);
+      }
+    }
   });
 
   test(`${theme}: line colours read as text (ink variants) and as roundels (display text)`, () => {

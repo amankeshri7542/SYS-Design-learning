@@ -7,6 +7,7 @@ import type { PageNav } from "@/lib/lessons/types";
 import { SCENE_DEFS, STORY_DEFS, engineNeeds, partLessons } from "@/lib/lessons/all";
 import { termsIn } from "@/lib/lessons/beats";
 import { whyOf } from "@/lib/lessons/words";
+import { SHARE_IMAGE, SITE_NAME } from "@/lib/site";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -20,7 +21,17 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const lesson = getLesson((await params).slug);
   if (!lesson) return {};
-  return { title: `${lesson.code} ${lesson.title}`, description: whyOf(lesson.slug) };
+  const title = `${lesson.code} ${lesson.title}`;
+  const description = whyOf(lesson.slug);
+  const url = `/learn/${lesson.slug}`;
+  // A shared lesson link names the lesson; the picture is the site's (the root's opengraph-image).
+  return {
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: { type: "article", siteName: SITE_NAME, title: `${title} · ${SITE_NAME}`, description, url, images: [SHARE_IMAGE] },
+    twitter: { card: "summary_large_image", title: `${title} · ${SITE_NAME}`, description, images: [SHARE_IMAGE] },
+  };
 }
 
 /** The glossary terms a lesson's text marks, anywhere in it: the page sends only these, not the whole glossary. */

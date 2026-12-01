@@ -45,7 +45,9 @@ export const TEXT = { label: 13, sub: 12, badge: 11, line: 1.25, gap: 10, side: 
 // `rail`: how far a label keeps from a rail's centre line (the rail is 8 px wide).
 /**
  * Average advance per character, in em: Atkinson Hyperlegible Next bold for labels (measured 0.48–0.5, with a margin)
- * and Overpass Mono for subs and badges. The browser stage-fit test fails if an estimate is ever too small.
+ * and Overpass Mono for subs and badges. The stage keeps these two faces (`--font-diagram`, `--font-diagram-mono`)
+ * while the rest of the site reads in Space Grotesk and Space Mono, which are wider and taller. The browser stage-fit
+ * test fails if an estimate is ever too small.
  */
 const EM = { label: 0.54, mono: 0.6 } as const;
 

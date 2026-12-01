@@ -352,7 +352,7 @@ export function Stage({
           turned: v("--dot-turned"),
           ink: v("--ink"),
           muted: v("--muted"),
-          font: v("--font-mono") || "monospace",
+          font: v("--font-diagram-mono") || "monospace",
         };
         s.paletteAt = real;
       }

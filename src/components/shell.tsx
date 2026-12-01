@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
+import { AUTHOR } from "@/lib/site";
 import { Brand } from "./brand";
 import type { Live } from "./live";
 
@@ -67,6 +68,9 @@ export function Shell({
     <div className={`shell ${className}`} ref={rootRef}>
       <header className="bar">
         <Brand compact />
+        <a className="byline" href={AUTHOR.url} rel="noopener" aria-label={`Made by ${AUTHOR.name}: ${AUTHOR.site}`}>
+          by {AUTHOR.site}
+        </a>
         {bar}
       </header>
       <section className="theatre" aria-label="Simulation" data-sim-time={Math.round(simTime)}>

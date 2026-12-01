@@ -2,7 +2,7 @@
 
 **Watch systems work. Then watch them break.** System Lab is an animated field guide to system design. Each lesson is a live simulation: requests flow as dots, caches hit and miss, queues fill, servers crash and recover, and the metrics change as you turn the knobs.
 
-Live at **[sys-design-learning.vercel.app](https://sys-design-learning.vercel.app)**. Made with care by [Aman](https://amankeshri.com).
+Live at **[sys-design-learning.vercel.app](https://sys-design-learning.vercel.app)**. Designed and built by [Aman Keshri](https://amankeshri.com), in the colours and type of his portfolio.
 
 ![Home: a live scene of users, a load balancer, three servers, a cache and a database](docs/screenshots/home.png)
 

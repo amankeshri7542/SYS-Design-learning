@@ -1,79 +1,90 @@
-/* System Lab: an animated field guide, set in signage. Tokens first, then layout, then components. */
+/* System Lab: an animated field guide, set in the colours and type of amankeshri.com. Tokens first, then layout, then
+   components. */
 
-/* ------------------------------------------------------------------ tokens: the day edition */
+/* ------------------------------------------------------------------ tokens: the night edition (the default: a
+   near-black ground, cream ink, and the portfolio's four colours) */
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 
-  /* Paper and ink */
-  --paper: #f4f3ef;
-  --surface: #fdfcfa;
-  --stage: #faf9f6;
-  --card: #ffffff;
-  --ink: #15171c;
-  --ink-2: #3b3f48;
-  --muted: #666b74;
-  --rule: #e3e1db;
-  --track: #e6e4de;
-  --rail: #a3aab5;
-  --rail-core: #eceef1;
-  --socket: #ecebe6;
-  --socket-edge: #d3d0c8;
-  --accent: #3d63ff;
-  --accent-hover: #2a4fe0;
-  --on-accent: #ffffff;
+  /* Ground and ink */
+  --paper: #0a0a0f;
+  --surface: #13131b;
+  --stage: #0e0e15;
+  --card: #1a1a25;
+  --ink: #f5f2ea;
+  --ink-2: #cfcbc2;
+  --muted: #a9a59c;
+  --rule: #262633;
+  --track: #2a2a38;
+  --rail: #56566b;
+  --rail-core: #1b1b26;
+  --socket: #20202c;
+  --socket-edge: #3b3b4d;
+
+  /* The brand's colours. Pink is the one thing to press (and the focus ring); lime marks a word or a label. Neither is
+     ever a dot. The -ink variants carry text; the fills carry text with --on-*. */
+  --accent: #ff4fd8;
+  --accent-hover: #ff7ae2;
+  --on-accent: #0a0a0f;
+  --accent-ink: #ff4fd8;
+  --hi: #d4ff3a;
+  --on-hi: #0a0a0f;
+  --hi-ink: #d4ff3a;
 
   /* Request dots: canvas and legend only, never text. The mapping is fixed (CLAUDE.md). */
-  --dot-req: #3d63ff;
-  --dot-slow: #f29e0c;
-  --dot-ok: #12a35c;
-  --dot-stale: #8b5cf6;
-  --dot-turned: #8a94a6;
-  --dot-err: #e5383b;
+  --dot-req: #7b90ff;
+  --dot-slow: #ffb13b;
+  --dot-ok: #2fd28a;
+  --dot-stale: #a98bff;
+  --dot-turned: #8f9bb1;
+  --dot-err: #ff5c60;
 
   /* Text-safe tones */
-  --t-ok: #0b7a44;
-  --t-warn: #9a5b00;
-  --t-bad: #c01f2b;
-  --t-stale: #6d3fd6;
-  --t-req: #2a4fe0;
+  --t-ok: #4fe0a0;
+  --t-warn: #ffbf5c;
+  --t-bad: #ff7a7d;
+  --t-stale: #b9a2ff;
+  --t-req: #93a4ff;
 
   /* Filled tones and the text that sits on them: badges, an armed fault, the current step's number */
-  --bad: #c01f2b;
-  --on-bad: #ffffff;
-  --warn: #f29e0c;
-  --on-warn: #15171c;
-  --good: #12a35c;
-  --on-good: #15171c;
-  --stale: #6d3fd6;
-  --on-stale: #ffffff;
+  --bad: #ff5c60;
+  --on-bad: #0a0a0f;
+  --warn: #ffb13b;
+  --on-warn: #0a0a0f;
+  --good: #2fd28a;
+  --on-good: #0a0a0f;
+  --stale: #a98bff;
+  --on-stale: #0a0a0f;
 
   /* Lines. The fill identifies a line (roundels, tracks, rules); the -ink variant carries text and small chips. */
-  --l-networking: #6e7d14;
-  --l-networking-ink: #56620d;
-  --l-foundations: #0b8a8a;
-  --l-foundations-ink: #087070;
-  --l-caching: #e0560c;
-  --l-caching-ink: #b94406;
-  --l-data: #c2255c;
-  --l-data-ink: #a81f4f;
-  --l-async: #2f3e9e;
-  --l-async-ink: #2a3790;
-  --l-resilience: #8f6516;
-  --l-resilience-ink: #7a5410;
-  --l-operating: #7a2f5e;
-  --l-operating-ink: #7a2f5e;
-  --l-stories: #15171c;
-  --l-stories-ink: #15171c;
+  --l-networking: #a8bb3a;
+  --l-networking-ink: #a8bb3a;
+  --l-foundations: #25b8b8;
+  --l-foundations-ink: #25b8b8;
+  --l-caching: #ff7a33;
+  --l-caching-ink: #ff7a33;
+  --l-data: #f0508a;
+  --l-data-ink: #f0508a;
+  --l-async: #7a8cf5;
+  --l-async-ink: #7a8cf5;
+  --l-resilience: #d2a043;
+  --l-resilience-ink: #d2a043;
+  --l-operating: #d888b8;
+  --l-operating-ink: #d888b8;
+  --l-stories: #f5f2ea;
+  --l-stories-ink: #f5f2ea;
 
-  /* Type: signage (Overpass, 16px and up), the guide's voice (Newsreader), body and UI (Atkinson), numbers (Overpass Mono) */
+  /* Type: headlines (Unbounded), reading and UI (Space Grotesk), labels and numbers (Space Mono), lettering inside a
+     drawing (Atkinson Hyperlegible and Overpass Mono: the stage is measured for them), one word of flourish
+     (Shrikhand). */
   --fs-caption: 12px;
   --fs-meta: 13px;
   --fs-ui: 14px;
-  --fs-body: 15.5px;
+  --fs-body: 15px;
   --fs-home: 17px;
   --fs-h3: 20px;
-  --fs-step: 24px;
+  --fs-step: 23px;
   --fs-section: 32px;
   --fs-hero: 44px;
   --fs-h1: 60px;
@@ -93,12 +104,14 @@
   --sp-8: 64px;
   --sp-9: 96px;
   --r-chip: 4px;
-  --r-ctl: 8px;
-  --r-card: 12px;
+  --r-ctl: 10px;
+  --r-card: 14px;
   --r-sheet: 20px;
   --r-round: 999px;
-  --e-raised: 0 1px 0 rgb(21 23 28 / 0.04), 0 12px 32px -20px rgb(21 23 28 / 0.28);
-  --e-sheet: inset 0 1px 0 rgb(255 255 255 / 0.85);
+  --e-raised: 0 1px 0 rgb(0 0 0 / 0.25), 0 18px 40px -24px rgb(0 0 0 / 0.75);
+  --e-sheet: inset 0 1px 0 rgb(255 255 255 / 0.03);
+  /* The hard shadow under the home pages' buttons and stickers: an offset block of ink, never blurred. */
+  --e-hard: 4px 4px 0 var(--ink);
 
   /* Motion (src/lib/motion.ts) */
   --dur-fast: 120ms;
@@ -117,71 +130,75 @@
   --ease-linear: linear;
 }
 
-/* ------------------------------------------------------------------ tokens: the night edition (deep tinted ink, not black) */
+/* ------------------------------------------------------------------ tokens: the day edition (paper and navy ink; the
+   header's switch sets data-theme, and the script in layout.tsx restores it before the first paint) */
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
+:root[data-theme="day"] {
+  color-scheme: light;
 
-    --paper: #0e1116;
-    --surface: #151921;
-    --stage: #11151c;
-    --card: #171c25;
-    --ink: #ecebe6;
-    --ink-2: #c3c5cc;
-    --muted: #8e939d;
-    --rule: #262b35;
-    --track: #282e3a;
-    --rail: #4b5464;
-    --rail-core: #1c222d;
-    --socket: #232a36;
-    --socket-edge: #374050;
-    --accent: #6c8aff;
-    --accent-hover: #8aa2ff;
-    --on-accent: #0e1116;
+  --paper: #f4f3ef;
+  --surface: #fdfcfa;
+  --stage: #faf9f6;
+  --card: #ffffff;
+  --ink: #111722;
+  --ink-2: #3c4657;
+  --muted: #5a6578;
+  --rule: #e3e1db;
+  --track: #e6e4de;
+  --rail: #a3aab5;
+  --rail-core: #eceef1;
+  --socket: #ecebe6;
+  --socket-edge: #d3d0c8;
 
-    --dot-req: #6c8aff;
-    --dot-slow: #ffb13b;
-    --dot-ok: #2fd28a;
-    --dot-stale: #a98bff;
-    --dot-turned: #8f9bb1;
-    --dot-err: #ff5c60;
+  --accent: #e935c4;
+  --accent-hover: #f455d0;
+  --on-accent: #111722;
+  --accent-ink: #b3128f;
+  --hi: #d4ff3a;
+  --on-hi: #111722;
+  --hi-ink: #55700a;
 
-    --t-ok: #4fe0a0;
-    --t-warn: #ffbf5c;
-    --t-bad: #ff7a7d;
-    --t-stale: #b9a2ff;
-    --t-req: #8aa2ff;
+  --dot-req: #3d63ff;
+  --dot-slow: #f29e0c;
+  --dot-ok: #12a35c;
+  --dot-stale: #8b5cf6;
+  --dot-turned: #8a94a6;
+  --dot-err: #e5383b;
 
-    --bad: #ff5c60;
-    --on-bad: #0e1116;
-    --warn: #ffb13b;
-    --on-warn: #0e1116;
-    --good: #2fd28a;
-    --on-good: #0e1116;
-    --stale: #a98bff;
-    --on-stale: #0e1116;
+  --t-ok: #0b7a44;
+  --t-warn: #9a5b00;
+  --t-bad: #c01f2b;
+  --t-stale: #6d3fd6;
+  --t-req: #2a4fe0;
 
-    --l-networking: #a8bb3a;
-    --l-networking-ink: #a8bb3a;
-    --l-foundations: #25b8b8;
-    --l-foundations-ink: #25b8b8;
-    --l-caching: #ff7a33;
-    --l-caching-ink: #ff7a33;
-    --l-data: #f0508a;
-    --l-data-ink: #f0508a;
-    --l-async: #7a8cf5;
-    --l-async-ink: #7a8cf5;
-    --l-resilience: #d2a043;
-    --l-resilience-ink: #d2a043;
-    --l-operating: #d888b8;
-    --l-operating-ink: #d888b8;
-    --l-stories: #ecebe6;
-    --l-stories-ink: #ecebe6;
+  --bad: #c01f2b;
+  --on-bad: #ffffff;
+  --warn: #f29e0c;
+  --on-warn: #111722;
+  --good: #12a35c;
+  --on-good: #111722;
+  --stale: #6d3fd6;
+  --on-stale: #ffffff;
 
-    --e-raised: 0 1px 0 rgb(0 0 0 / 0.25), 0 18px 40px -24px rgb(0 0 0 / 0.75);
-    --e-sheet: inset 0 1px 0 rgb(255 255 255 / 0.03);
-  }
+  --l-networking: #6e7d14;
+  --l-networking-ink: #56620d;
+  --l-foundations: #0b8a8a;
+  --l-foundations-ink: #087070;
+  --l-caching: #e0560c;
+  --l-caching-ink: #b94406;
+  --l-data: #c2255c;
+  --l-data-ink: #a81f4f;
+  --l-async: #2f3e9e;
+  --l-async-ink: #2a3790;
+  --l-resilience: #8f6516;
+  --l-resilience-ink: #7a5410;
+  --l-operating: #7a2f5e;
+  --l-operating-ink: #7a2f5e;
+  --l-stories: #111722;
+  --l-stories-ink: #111722;
+
+  --e-raised: 0 1px 0 rgb(17 23 34 / 0.04), 0 12px 32px -20px rgb(17 23 34 / 0.28);
+  --e-sheet: inset 0 1px 0 rgb(255 255 255 / 0.85);
 }
 
 /* ------------------------------------------------------------------ base */
@@ -223,8 +240,9 @@ body {
 h1,
 h2,
 h3 {
-  font-family: var(--font-display), system-ui, sans-serif;
+  font-family: var(--font-body), system-ui, sans-serif;
   line-height: 1.05;
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 
@@ -308,8 +326,9 @@ fieldset {
   min-height: 40px;
   color: var(--ink);
   text-decoration: none;
-  font: 800 19px/1 var(--font-display);
-  letter-spacing: -0.02em;
+  font: 800 15px/1 var(--font-display);
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
 }
 
 .brand-mark {
@@ -331,7 +350,7 @@ fieldset {
 }
 
 .brand-compact .brand-name {
-  font-size: 16px;
+  font-size: 13px;
 }
 
 .site-head {
@@ -340,16 +359,40 @@ fieldset {
   z-index: 20;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-4);
+  gap: var(--sp-3);
   padding: var(--sp-2) clamp(16px, 3vw, 40px);
   border-bottom: 1px solid var(--rule);
   background: var(--paper);
 }
 
+/* Who made it, beside the mark: a sticker that leads to the portfolio. */
+.byline {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px dashed color-mix(in srgb, var(--hi-ink) 60%, transparent);
+  border-radius: var(--r-round);
+  color: var(--hi-ink);
+  font: 700 11px/1 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-decoration: none;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.byline:hover {
+  border-style: solid;
+  background: var(--hi);
+  color: var(--on-hi);
+}
+
 .site-nav {
   display: flex;
-  gap: var(--sp-1);
+  gap: 2px;
+  margin-left: auto;
 }
 
 .site-nav a {
@@ -357,10 +400,12 @@ fieldset {
   align-items: center;
   min-height: 44px;
   padding: 0 var(--sp-3);
-  border-radius: var(--r-ctl);
+  border-radius: var(--r-round);
   color: var(--ink-2);
-  font: 600 15px/1 var(--font-body);
+  font: 700 12.5px/1 var(--font-mono);
+  letter-spacing: 0.05em;
   text-decoration: none;
+  text-transform: uppercase;
   transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 
@@ -369,20 +414,118 @@ fieldset {
   color: var(--ink);
 }
 
+/* The edition switch: a moon by night, a sun by day. The script in layout.tsx answers it. */
+.theme-switch {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-round);
+  color: var(--ink-2);
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+
+.theme-switch:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.theme-switch:active {
+  transform: scale(0.94);
+}
+
+.theme-switch svg {
+  width: 18px;
+  height: 18px;
+}
+
+.theme-switch .sun,
+:root[data-theme="day"] .theme-switch .moon {
+  display: none;
+}
+
+:root[data-theme="day"] .theme-switch .sun {
+  display: block;
+}
+
+/* The footer: what the simulations are, and who made them. */
 .site-foot {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--sp-2) var(--sp-5);
-  margin-top: var(--sp-8);
-  padding: var(--sp-5) clamp(16px, 3vw, 40px) var(--sp-6);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--sp-5) var(--sp-7);
+  margin-top: var(--sp-9);
+  padding: var(--sp-6) clamp(16px, 3vw, 40px) var(--sp-6);
   border-top: 1px solid var(--rule);
   color: var(--muted);
   font-size: var(--fs-ui);
 }
 
 .site-foot p {
+  max-width: 62ch;
   margin: 0;
+}
+
+.foot-made {
+  display: grid;
+  gap: 6px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.foot-made small {
+  color: var(--accent-ink);
+  font: 700 var(--fs-caption)/1.2 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.foot-made strong {
+  font: 900 clamp(1.5rem, 3vw, 2.4rem)/0.95 var(--font-display);
+  letter-spacing: -0.05em;
+  text-transform: uppercase;
+}
+
+.foot-made span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--hi-ink);
+  font: 700 var(--fs-meta)/1.2 var(--font-mono);
+  letter-spacing: 0.04em;
+}
+
+.foot-made span::after {
+  content: "\2197";
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.foot-made:hover span::after {
+  transform: translate(2px, -2px);
+}
+
+.foot-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px var(--sp-4);
+  grid-column: 1 / -1;
+  padding-top: var(--sp-4);
+  border-top: 1px dashed var(--rule);
+  font: 400 var(--fs-caption)/1.4 var(--font-mono);
+  letter-spacing: 0.03em;
+}
+
+.foot-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--ink-2);
+}
+
+.foot-links span {
+  margin-left: auto;
+  align-self: center;
 }
 
 /* ------------------------------------------------------------------ buttons & segmented controls */
@@ -470,14 +613,37 @@ svg.stroke {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: 48px;
-  padding: 0 22px;
-  border-radius: var(--r-ctl);
+  min-height: 48px;
+  padding: 6px 24px;
+  border-radius: var(--r-round);
   background: var(--accent);
   color: var(--on-accent);
-  font: 700 16px/1 var(--font-display);
+  font: 700 16px/1.15 var(--font-body);
   text-decoration: none;
   transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+
+/* The home pages' buttons: the display face, on a block of ink that the button lifts off and presses into. The shadow
+   steps (it is not animated); only the transform moves. */
+main:has(> .site-head) .btn-primary {
+  box-shadow: var(--e-hard);
+  font: 800 14px/1.15 var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+main:has(> .site-head) .btn-primary:hover {
+  box-shadow: 6px 6px 0 var(--ink);
+  transform: translate(-2px, -2px);
+}
+
+main:has(> .site-head) .btn-primary:active {
+  box-shadow: 1px 1px 0 var(--ink);
+  transform: translate(3px, 3px);
+}
+
+main:has(> .site-head) .btn-primary:disabled {
+  box-shadow: none;
+  transform: none;
 }
 
 .btn-primary:hover {
@@ -569,6 +735,90 @@ svg.stroke {
 
 /* ------------------------------------------------------------------ home */
 
+/* The pages that scroll (the ones with the site's header) sit on the portfolio's dotted ground. Lesson pages stay
+   plain: there the simulation is the only thing that draws the eye. */
+main:has(> .site-head) {
+  background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--ink) 9%, transparent) 1px, transparent 1.5px);
+  background-size: 26px 26px;
+}
+
+/* Two pools of colour behind the promise and the live scene. Gradients, not blurs: nothing here costs a frame. */
+.glow {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: min(900px, 110svh);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.glow::before,
+.glow::after {
+  position: absolute;
+  border-radius: 50%;
+  content: "";
+}
+
+.glow::before {
+  top: -22%;
+  left: -8%;
+  width: 62vw;
+  height: 62vw;
+  max-width: 900px;
+  max-height: 900px;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 26%, transparent), transparent);
+}
+
+.glow::after {
+  top: 2%;
+  right: -10%;
+  width: 58vw;
+  height: 58vw;
+  max-width: 860px;
+  max-height: 860px;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--t-req) 22%, transparent), transparent);
+}
+
+:root[data-theme="day"] .glow {
+  opacity: 0.55;
+}
+
+/* A strip of tape across the page, as on the portfolio, with the lines' names on it. It does not move (no decorative
+   loops), and it is hidden from readers: the map under it says the same. */
+.tape {
+  margin-top: clamp(28px, 5vh, 56px);
+  padding-block: 18px;
+  overflow: hidden;
+}
+
+.tape p {
+  display: flex;
+  justify-content: center;
+  gap: 0;
+  width: max-content;
+  margin: 0 0 0 50%;
+  padding: 11px 0;
+  border-block: 2px solid var(--on-hi);
+  background: var(--hi);
+  color: var(--on-hi);
+  font: 800 15px/1 var(--font-display);
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: translateX(-50%) rotate(-1.4deg);
+}
+
+.tape span {
+  display: inline-flex;
+  align-items: center;
+}
+
+.tape span::after {
+  margin-inline: 18px;
+  font-size: 13px;
+  content: "\273A";
+}
+
 /* The masthead: the promise and where to start on the left, the live scene on the right. On narrow screens the scene
    comes straight after the promise, before where to start, so a phone sees it move in its first screen. */
 .masthead {
@@ -592,6 +842,8 @@ svg.stroke {
 .masthead .hero-fig {
   grid-area: hero;
   align-self: center;
+  /* The live scene is the page's poster: it stands on the same block of ink as the buttons. */
+  box-shadow: 6px 6px 0 var(--ink);
 }
 
 .masthead-start {
@@ -619,7 +871,7 @@ svg.stroke {
 
 .ride-title {
   margin: 6px 0 0;
-  font: 500 clamp(1.35rem, 1.9vw, 1.6rem)/1.15 var(--font-guide);
+  font: 500 clamp(1.35rem, 1.9vw, 1.6rem)/1.15 var(--font-body);
   letter-spacing: -0.01em;
 }
 
@@ -741,27 +993,41 @@ svg.stroke {
   margin-left: 2px;
   opacity: 0.8;
   font: 500 var(--fs-meta)/1 var(--font-mono);
+  letter-spacing: 0;
+  white-space: nowrap;
 }
 
 .eyebrow {
   margin: 0;
-  color: var(--t-req);
-  font: 600 var(--fs-meta)/1.3 var(--font-mono);
+  color: var(--accent-ink);
+  font: 700 var(--fs-meta)/1.3 var(--font-mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
+/* The promise, in the portfolio's headline voice: heavy capitals, the first line on a block of pink, and the one word
+   that says what the course is for knocked off its line. */
 .masthead h1 {
-  margin: 0;
-  font-size: clamp(2.4rem, 3.6vw, 3.6rem);
-  font-weight: 800;
-  line-height: 0.98;
-  letter-spacing: -0.035em;
+  margin: var(--sp-3) 0 0;
+  font: 900 clamp(2rem, 3.1vw, 2.9rem)/0.98 var(--font-display), system-ui, sans-serif;
+  letter-spacing: -0.06em;
+  text-shadow: 3px 3px 0 var(--accent);
+  text-transform: uppercase;
+  text-wrap: balance;
 }
 
 .masthead h1 span {
   display: block;
-  color: var(--muted);
+  color: var(--t-req);
+  text-shadow: none;
+}
+
+.masthead h1 b {
+  display: inline-block;
+  color: var(--hi-ink);
+  font-weight: inherit;
+  transform: rotate(-4deg) translateY(0.06em);
+  transform-origin: 0 100%;
 }
 
 .lede {
@@ -810,7 +1076,7 @@ svg.stroke {
 }
 
 .li-name {
-  font: 700 15px/1.2 var(--font-display);
+  font: 700 15px/1.2 var(--font-body);
 }
 
 .line-index a:hover .li-name {
@@ -940,9 +1206,36 @@ svg.stroke {
 
 .section-h {
   margin: 0;
-  font-size: clamp(1.9rem, 3.2vw, 2.5rem);
-  font-weight: 800;
-  letter-spacing: -0.03em;
+  font: 900 clamp(1.7rem, 3.2vw, 2.6rem)/1 var(--font-display), system-ui, sans-serif;
+  letter-spacing: -0.06em;
+  text-transform: uppercase;
+}
+
+/* A heading's number and what the section holds, over it. */
+.section-h small {
+  display: block;
+  margin-bottom: 10px;
+  color: var(--accent-ink);
+  font: 700 var(--fs-caption)/1.2 var(--font-mono);
+  letter-spacing: 0.08em;
+}
+
+/* One word of flourish in a heading, as the portfolio sets its own. */
+.section-h em {
+  display: inline-block;
+  padding-inline: 0.04em 0.1em;
+  color: var(--hi-ink);
+  font: 400 1.12em/0.9 var(--font-script), var(--font-display), cursive;
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+
+.journeys .section-h small {
+  color: var(--hi-ink);
+}
+
+.read .section-h em {
+  color: var(--accent-ink);
 }
 
 .section-sub {
@@ -1091,7 +1384,7 @@ svg.stroke {
 
 .journey-title {
   margin: 0;
-  font: 600 clamp(1.35rem, 1.9vw, 1.7rem)/1.15 var(--font-guide), Georgia, serif;
+  font: 600 clamp(1.35rem, 1.9vw, 1.7rem)/1.15 var(--font-body), system-ui, sans-serif;
   letter-spacing: -0.01em;
 }
 
@@ -1432,7 +1725,7 @@ svg.stroke {
 
 .key-head h2 {
   margin: 0;
-  font: 700 var(--fs-ui)/1.2 var(--font-display);
+  font: 700 var(--fs-ui)/1.2 var(--font-body);
   letter-spacing: 0;
 }
 
@@ -1523,7 +1816,7 @@ svg.stroke {
 
 .poster-head strong {
   display: block;
-  font: 800 18px/1.15 var(--font-display);
+  font: 800 18px/1.15 var(--font-body);
   letter-spacing: -0.01em;
 }
 
@@ -1599,7 +1892,7 @@ svg.stroke {
 
 .zone-name {
   fill: var(--ink);
-  font: 800 17px var(--font-display);
+  font: 800 17px var(--font-diagram);
   letter-spacing: -0.01em;
 }
 
@@ -1658,7 +1951,7 @@ svg.stroke {
 
 .station-name {
   fill: var(--ink);
-  font: 700 13px var(--font-body);
+  font: 700 13px var(--font-diagram);
 }
 
 /* Best seen after another lesson first: a lighter ring and a quieter name. Never locked. */
@@ -1713,7 +2006,7 @@ svg.stroke {
 
 .terminal-name {
   fill: var(--ink);
-  font: 800 15px var(--font-display);
+  font: 800 15px var(--font-diagram);
 }
 
 .terminal.early .terminal-pill {
@@ -1858,7 +2151,7 @@ svg.stroke {
 
 .preview-title {
   margin: 6px 0 0;
-  font: 600 20px/1.2 var(--font-guide), Georgia, serif;
+  font: 600 20px/1.2 var(--font-body), system-ui, sans-serif;
 }
 
 .preview-scene {
@@ -1983,7 +2276,7 @@ svg.stroke {
 
 .board-name strong {
   display: block;
-  font: 800 18px/1.2 var(--font-display);
+  font: 800 18px/1.2 var(--font-body);
 }
 
 .board-count {
@@ -2051,7 +2344,7 @@ svg.stroke {
 }
 
 .stop-name {
-  font: 700 16px/1.25 var(--font-display);
+  font: 700 16px/1.25 var(--font-body);
 }
 
 .stop-meta {
@@ -2107,6 +2400,17 @@ svg.stroke {
   padding: 0 12px 0 16px;
   border-bottom: 1px solid var(--rule);
   background: var(--surface);
+}
+
+/* Who made it, in the bar: only where the bar has room to spare. */
+.bar .byline {
+  display: none;
+}
+
+@media (min-width: 1360px) and (pointer: fine) {
+  .bar .byline {
+    display: inline-flex;
+  }
 }
 
 .bar-line {
@@ -2567,7 +2871,7 @@ svg.stroke {
 
 .term-head h2 {
   margin: 0;
-  font: 600 var(--fs-h3)/1.15 var(--font-guide), Georgia, serif;
+  font: 600 var(--fs-h3)/1.15 var(--font-body), system-ui, sans-serif;
 }
 
 .term-alias {
@@ -2717,7 +3021,8 @@ svg.stroke {
 .hook {
   margin: 4px 0 -2px;
   color: var(--ink-2);
-  font: italic 500 var(--fs-h3)/1.3 var(--font-guide), Georgia, serif;
+  font: 500 18px/1.3 var(--font-body), system-ui, sans-serif;
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 
@@ -2748,7 +3053,7 @@ svg.stroke {
 .card-prompt {
   margin: 0;
   color: var(--ink);
-  font: 600 17px/1.3 var(--font-guide), Georgia, serif;
+  font: 600 17px/1.3 var(--font-body), system-ui, sans-serif;
 }
 
 .card-options {
@@ -2929,7 +3234,8 @@ svg.stroke {
   padding: 2px 0 2px 14px;
   border-left: 3px solid var(--lc);
   color: var(--ink);
-  font: italic 500 var(--fs-h3)/1.3 var(--font-guide), Georgia, serif;
+  font: 600 var(--fs-h3)/1.3 var(--font-body), system-ui, sans-serif;
+  letter-spacing: -0.015em;
   text-wrap: balance;
 }
 
@@ -3187,8 +3493,8 @@ svg.stroke {
 
 .step-title {
   margin: 2px 0 0;
-  font: 600 var(--fs-step)/1.15 var(--font-guide), Georgia, serif;
-  letter-spacing: -0.01em;
+  font: 700 var(--fs-step)/1.15 var(--font-body), system-ui, sans-serif;
+  letter-spacing: -0.025em;
 }
 
 .step-text {
@@ -3258,7 +3564,7 @@ svg.stroke {
 
 .takeaways dt {
   color: var(--lc-ink);
-  font: 600 17px/1.2 var(--font-guide), Georgia, serif;
+  font: 600 17px/1.2 var(--font-body), system-ui, sans-serif;
 }
 
 .takeaways dd {
@@ -3296,7 +3602,9 @@ svg.stroke {
   padding-top: 0;
   padding-bottom: 4px;
   color: var(--muted);
-  font: 600 var(--fs-caption)/1.15 var(--font-body);
+  /* A touch under the caption size, so a two-word step name keeps to one line in the reading face. */
+  font: 600 11px/1.15 var(--font-body);
+  letter-spacing: -0.01em;
   white-space: normal;
   vertical-align: bottom;
 }
@@ -3834,21 +4142,21 @@ svg.stroke {
 /* Stage text stays at its CSS size: the SVG scales by --k (px per unit) and each station by --ns. */
 .node-label {
   fill: var(--ink);
-  font-family: var(--font-body), system-ui, sans-serif;
+  font-family: var(--font-diagram), system-ui, sans-serif;
   font-weight: 700;
   font-size: calc(var(--label-px) / var(--k, 1) / var(--ns, 1));
 }
 
 .node-sub {
   fill: var(--muted);
-  font-family: var(--font-mono), ui-monospace, monospace;
+  font-family: var(--font-diagram-mono), ui-monospace, monospace;
   font-weight: 500;
   font-size: calc(var(--sub-px) / var(--k, 1) / var(--ns, 1));
 }
 
 .link-label {
   fill: var(--muted);
-  font-family: var(--font-mono), ui-monospace, monospace;
+  font-family: var(--font-diagram-mono), ui-monospace, monospace;
   font-weight: 500;
   font-size: calc(var(--sub-px) / var(--k, 1));
 }
@@ -3990,7 +4298,7 @@ svg.stroke {
 
 .badge text {
   fill: var(--paper);
-  font-family: var(--font-mono), ui-monospace, monospace;
+  font-family: var(--font-diagram-mono), ui-monospace, monospace;
   font-weight: 700;
   font-size: calc(var(--badge-px) / var(--k, 1) / var(--ns, 1));
   letter-spacing: 0.04em;
@@ -4117,7 +4425,7 @@ svg.stroke {
 .stepper-ctl button {
   width: 36px;
   height: 36px;
-  font: 700 18px/1 var(--font-display);
+  font: 700 18px/1 var(--font-body);
 }
 
 .stepper-ctl button:disabled {
@@ -4290,8 +4598,9 @@ svg.stroke {
 
 .glossary h1 {
   margin: 12px 0 0;
-  font: 600 clamp(2rem, 4.4vw, 3rem)/1.08 var(--font-guide), Georgia, serif;
-  letter-spacing: -0.01em;
+  font: 900 clamp(1.7rem, 4vw, 2.9rem)/1 var(--font-display), system-ui, sans-serif;
+  letter-spacing: -0.06em;
+  text-transform: uppercase;
 }
 
 .glossary .lede {
@@ -4315,7 +4624,7 @@ svg.stroke {
 }
 
 .glossary-list dt {
-  font: 600 var(--fs-h3)/1.2 var(--font-guide), Georgia, serif;
+  font: 600 var(--fs-h3)/1.2 var(--font-body), system-ui, sans-serif;
 }
 
 .glossary-alias {
@@ -4346,8 +4655,9 @@ svg.stroke {
 
 .progress h1 {
   margin: 12px 0 0;
-  font: 600 clamp(2rem, 4.4vw, 3rem)/1.08 var(--font-guide), Georgia, serif;
-  letter-spacing: -0.01em;
+  font: 900 clamp(1.7rem, 4vw, 2.9rem)/1 var(--font-display), system-ui, sans-serif;
+  letter-spacing: -0.06em;
+  text-transform: uppercase;
 }
 
 .progress .lede {
@@ -4394,7 +4704,7 @@ svg.stroke {
 
 .progress-h2 {
   margin: var(--sp-7) 0 var(--sp-3);
-  font: 600 var(--fs-h3)/1.2 var(--font-guide), Georgia, serif;
+  font: 600 var(--fs-h3)/1.2 var(--font-body), system-ui, sans-serif;
 }
 
 .progress-lines,
@@ -4422,7 +4732,7 @@ svg.stroke {
 }
 
 .progress-line-name {
-  font: 700 15px/1.2 var(--font-display);
+  font: 700 15px/1.2 var(--font-body);
 }
 
 .progress-line-nums {
@@ -4486,9 +4796,10 @@ svg.stroke {
 
 .lost h1 {
   margin: 12px 0;
-  font-size: clamp(2rem, 5vw, 3.4rem);
-  font-weight: 800;
-  letter-spacing: -0.03em;
+  font: 900 clamp(1.7rem, 4.4vw, 3.2rem)/1 var(--font-display), system-ui, sans-serif;
+  letter-spacing: -0.06em;
+  text-shadow: 3px 3px 0 var(--accent);
+  text-transform: uppercase;
 }
 
 /* ------------------------------------------------------------------ responsive */
@@ -4564,6 +4875,18 @@ svg.stroke {
   }
   .masthead .lede {
     font-size: 1rem;
+  }
+  /* A tighter promise, so the scene and the ride's button stay within reach of the first screen. */
+  .masthead {
+    row-gap: var(--sp-4);
+    padding-top: 20px;
+  }
+  .masthead .eyebrow {
+    font-size: 12px;
+    letter-spacing: 0.04em;
+  }
+  .masthead h1 {
+    font-size: 30px;
   }
   /* The ride's button comes before its stops, which run down the page as a short list. */
   .ride {
@@ -4793,8 +5116,35 @@ svg.stroke {
     padding: 6px;
   }
   .site-nav a {
+    justify-content: center;
+    min-width: 40px;
     padding: 0 var(--sp-2);
-    font-size: var(--fs-ui);
+    font-size: 12px;
+  }
+  .site-foot {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+  .foot-links span {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+}
+
+/* The header has no room for the credit on a small screen: the line over the promise carries it there instead. */
+.eyebrow-by {
+  display: none;
+  color: var(--hi-ink);
+  text-decoration: none;
+}
+
+@media (max-width: 760px) {
+  .site-head .byline,
+  .eyebrow-wide {
+    display: none;
+  }
+  .eyebrow-by {
+    display: inline;
   }
 }
 
@@ -4807,11 +5157,22 @@ svg.stroke {
 }
 
 @media (max-width: 440px) {
+  .site-head {
+    gap: var(--sp-2);
+  }
   .site-head .brand-name {
     display: none;
   }
+  .site-nav {
+    gap: 0;
+  }
   .site-nav a {
-    padding: 0 var(--sp-2);
+    padding: 0 5px;
+    font-size: 11px;
+    letter-spacing: 0.03em;
+  }
+  .theme-switch {
+    width: 40px;
   }
 }
 
@@ -5010,10 +5371,17 @@ svg.stroke {
 
 .my-head h1 {
   margin: 0;
-  font-size: clamp(2.2rem, 3.4vw, 3.2rem);
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.035em;
+  font: 900 clamp(1.8rem, 3.4vw, 3rem)/1 var(--font-display), system-ui, sans-serif;
+  letter-spacing: -0.06em;
+  text-shadow: 3px 3px 0 var(--accent);
+  text-transform: uppercase;
+}
+
+/* My System's headings sit under its own headline: a size down from the home page's. */
+.my-saved .section-h,
+.my-describe .section-h,
+.my-start .section-h {
+  font-size: clamp(1.25rem, 2vw, 1.6rem);
 }
 
 .my-bad {
@@ -5093,7 +5461,7 @@ svg.stroke {
 
 .tpl-name {
   grid-area: name;
-  font: 600 1.25rem/1.2 var(--font-guide);
+  font: 600 1.25rem/1.2 var(--font-body);
 }
 
 .tpl-shape {
@@ -5168,7 +5536,7 @@ svg.stroke {
   border-bottom: 1px dashed var(--rule);
   background: none;
   color: var(--ink);
-  font: 500 22px/1.2 var(--font-guide);
+  font: 500 22px/1.2 var(--font-body);
 }
 
 .sys-title input:focus-visible {

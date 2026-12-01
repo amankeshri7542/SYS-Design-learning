@@ -447,7 +447,8 @@ function useTightTabs() {
       const numbers = [...row.querySelectorAll(".tab-n")].map((n) => n.getBoundingClientRect().width);
       const rs = getComputedStyle(row);
       const need = names.reduce((sum, w, i) => sum + w + numbers[i] + pad, (names.length - 1) * parseFloat(rs.columnGap));
-      setTight(need > row.clientWidth - parseFloat(rs.paddingLeft) - parseFloat(rs.paddingRight) + 0.05);
+      // Half a pixel short counts as not fitting: a tab squeezed by any fraction wraps its name out of sight.
+      setTight(need > row.clientWidth - parseFloat(rs.paddingLeft) - parseFloat(rs.paddingRight) - 0.5);
     };
     // The row's width, and each name's (the web font arriving widens them without resizing the row).
     const ro = new ResizeObserver(check);
