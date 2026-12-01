@@ -1762,6 +1762,31 @@ main:has(> .site-head) {
   }
 }
 
+/* Leaving (`useLeaving` in hooks.ts): whatever is taken off the screen goes in one short fade, and takes no more
+   presses. The selector is doubled so it outranks the entrance each component declares for itself. */
+[data-leaving][data-leaving] {
+  animation: leave var(--dur-exit) var(--ease-exit) both;
+  pointer-events: none;
+}
+
+@keyframes leave {
+  to {
+    opacity: 0;
+  }
+}
+
+/* The native popovers (the Key, a term, a metric) close themselves: they stay drawn for the fade, then go. */
+:is(.key-pop, .term-pop, .metric-pop)[popover] {
+  transition:
+    opacity var(--dur-exit) var(--ease-exit),
+    overlay var(--dur-exit) allow-discrete,
+    display var(--dur-exit) allow-discrete;
+}
+
+:is(.key-pop, .term-pop, .metric-pop)[popover]:not(:popover-open) {
+  opacity: 0;
+}
+
 .key-sub {
   margin: 0 0 8px;
   color: var(--muted);
@@ -3228,6 +3253,26 @@ main:has(> .site-head) {
   }
 }
 
+/* A beat that is waiting for the learner says so, in the colour of the one thing to press: its place on the strip and
+   the edge of its callout turn pink, and Next gives one nudge (once: never a loop). */
+.beat.waiting .beat-pips i.on {
+  box-shadow: inset 0 0 0 3px var(--accent);
+}
+
+.callout.waiting {
+  border-left-color: var(--accent);
+}
+
+.shell:has(.beat.waiting) .dock .btn-next {
+  animation: nudge var(--dur-switch) var(--ease-out);
+}
+
+@keyframes nudge {
+  40% {
+    transform: scale(1.06);
+  }
+}
+
 /* The Recap: the lesson's rule in the guide's voice, the claim in numbers. */
 .rule {
   margin: 2px 0 0;
@@ -3883,6 +3928,8 @@ main:has(> .site-head) {
    the accent ring follow one beat (120 ms) later. */
 .link-g {
   animation: fade-in var(--dur-base) var(--ease-out) var(--beat) both;
+  /* A rail steps back from the narration's focus with its stations and its traffic (stage.tsx smooths the dots). */
+  transition: opacity var(--dur-base) var(--ease-linear);
 }
 
 .link-g.leaving {
@@ -3985,8 +4032,21 @@ main:has(> .site-head) {
   stroke-linecap: round;
 }
 
+/* A station's place is written by the stage itself while a layout changes (`pose` in stage.tsx), on the same clock as
+   its rails and the canvas: no transition on transform here, or the two would run apart. */
 .node-pos {
-  transition: transform var(--dur-switch) var(--ease-out), opacity var(--dur-base) var(--ease-linear);
+  transition: opacity var(--dur-base) var(--ease-linear);
+}
+
+/* While the stations glide, what is pinned to a rail's middle steps aside and comes back where the rail lands. */
+.link-label,
+.cut-mark,
+.break-mark {
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.stage[data-moving] :is(.link-label, .cut-mark, .break-mark, .callout) {
+  opacity: 0;
 }
 
 .node {

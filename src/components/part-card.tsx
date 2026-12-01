@@ -33,6 +33,7 @@ export default function PartCard({
   anchor,
   spot,
   pinned,
+  leaving = false,
   sim,
   spec,
   explain,
@@ -41,6 +42,8 @@ export default function PartCard({
   onLeave,
 }: {
   id: string;
+  /** Closed, and on its way out (`useLeaving`). */
+  leaving?: boolean;
   /** The station's button, wherever it is now. */
   anchor: () => HTMLElement | undefined;
   /** Where that button is: the card is placed again when it changes. */
@@ -146,6 +149,7 @@ export default function PartCard({
     <div
       ref={pop}
       className="part-pop"
+      data-leaving={leaving ? "" : undefined}
       popover="manual"
       role="dialog"
       aria-labelledby="part-name"

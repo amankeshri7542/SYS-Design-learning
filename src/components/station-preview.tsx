@@ -20,11 +20,11 @@ export interface PreviewSpot {
  * first scene running. One at a time; it loads only that lesson's code. The station's link carries the same words, so
  * the card is a picture of it, hidden from screen readers.
  */
-export function StationPreview({ meta, spot, ready }: { meta: LessonMeta; spot: PreviewSpot; ready: boolean }) {
+export function StationPreview({ meta, spot, ready, leaving = false }: { meta: LessonMeta; spot: PreviewSpot; ready: boolean; leaving?: boolean }) {
   const level = LEVELS.find((l) => l.id === meta.level)!;
   const after = ready ? [] : prerequisitesOf(meta.slug);
   return (
-    <div className={`preview line-${meta.line}`} data-side={spot.side} style={{ left: spot.x, top: spot.y }} aria-hidden="true">
+    <div className={`preview line-${meta.line}`} data-side={spot.side} data-leaving={leaving ? "" : undefined} style={{ left: spot.x, top: spot.y }} aria-hidden="true">
       <p className="preview-meta">
         <span className="code-chip">{meta.code}</span>
         <span>

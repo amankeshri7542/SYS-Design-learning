@@ -50,3 +50,33 @@ export function useVisible<T extends Element>() {
   }, []);
   return [ref, visible] as const;
 }
+
+/**
+ * What is on screen, and what has just been taken off it. A thing replaced or removed stays for `ms`, marked as
+ * leaving, so it can go the way it came: render every entry, keyed by its `key`, and give the leaving ones
+ * `data-leaving` (globals.css fades them and stops their presses). An `ms` of 0 (reduced motion) lets nothing linger.
+ */
+export function useLeaving<T>(value: T | null | undefined, key: string | null | undefined, ms: number): { key: string; value: T; leaving: boolean }[] {
+  const state = useRef<{ cur: { key: string; value: T } | null; out: { key: string; value: T } | null }>({ cur: null, out: null });
+  const [, redraw] = useState(0);
+  const s = state.current;
+  const k = value != null && key != null ? key : null;
+  if (k !== (s.cur?.key ?? null)) {
+    if (s.cur && ms > 0) s.out = s.cur;
+    s.cur = k !== null ? { key: k, value: value as T } : null;
+    if (s.out && s.out.key === k) s.out = null;
+  } else if (s.cur) s.cur.value = value as T;
+  if (ms <= 0) s.out = null;
+  const outKey = s.out?.key ?? null;
+  useEffect(() => {
+    if (outKey === null) return;
+    const gone = state.current.out;
+    const t = setTimeout(() => {
+      if (state.current.out !== gone) return;
+      state.current.out = null;
+      redraw((n) => n + 1);
+    }, ms);
+    return () => clearTimeout(t);
+  }, [outKey, ms]);
+  return [...(s.out ? [{ ...s.out, leaving: true }] : []), ...(s.cur ? [{ ...s.cur, leaving: false }] : [])];
+}

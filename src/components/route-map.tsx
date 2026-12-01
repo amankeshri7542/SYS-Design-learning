@@ -5,6 +5,8 @@ import { useEffect, useId, useMemo, useRef, useState, type FocusEvent, type Poin
 import { COURSE, LEVELS, STORIES, isReady, lessonsOn, lineOf, liveLines, nextFor, prerequisitesOf } from "@/lib/lessons";
 import type { LessonMeta, Level, Line, LineId } from "@/lib/lessons/types";
 import { tagsOf } from "@/lib/lessons/words";
+import { DUR, HOLD } from "@/lib/motion";
+import { useLeaving, useReducedMotion } from "./hooks";
 import { StationPreview, type PreviewSpot } from "./station-preview";
 import { useVisited } from "./visited";
 
@@ -118,6 +120,9 @@ function RoutePoster({ visited, next }: { visited: Set<string>; next?: LessonMet
   const g = useMemo(mapGeometry, []);
   const posterRef = useRef<HTMLDivElement>(null);
   const [preview, setPreview] = useState<{ meta: LessonMeta; spot: PreviewSpot } | null>(null);
+  // A card stays a moment after the pointer has gone, to leave.
+  const reduced = useReducedMotion();
+  const previews = useLeaving(preview, preview?.meta.slug, reduced ? 0 : DUR.exit);
   const [journey, setJourney] = useState<string | null>(null);
   const [peek, setPeek] = useState<string | null>(null);
   const timer = useRef(0);
@@ -168,7 +173,7 @@ function RoutePoster({ visited, next }: { visited: Set<string>; next?: LessonMet
   const handlers = (meta: LessonMeta, journeySlug?: string) => ({
     onPointerEnter: (e: PointerEvent) => {
       if (journeySlug) setPeek(journeySlug);
-      if (e.pointerType === "mouse") show(meta, e.currentTarget, 140);
+      if (e.pointerType === "mouse") show(meta, e.currentTarget, HOLD.preview);
     },
     onPointerLeave: () => {
       if (journeySlug) setPeek(null);
@@ -314,7 +319,9 @@ function RoutePoster({ visited, next }: { visited: Set<string>; next?: LessonMet
           ))}
         </div>
       </div>
-      {preview && <StationPreview key={preview.meta.slug} meta={preview.meta} spot={preview.spot} ready={isReady(preview.meta.slug, visited)} />}
+      {previews.map((p) => (
+        <StationPreview key={p.key} meta={p.value.meta} spot={p.value.spot} ready={isReady(p.value.meta.slug, visited)} leaving={p.leaving} />
+      ))}
     </div>
   );
 }

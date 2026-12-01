@@ -134,7 +134,7 @@ export function placeCallout(s: CalloutSpot, w: number, h: number): { x: number;
  * The beat's words beside the thing they name, with a short ink leader to it. It is placed in the stage's clear space;
  * when there is none, it isn't shown and the strip carries the words instead.
  */
-export function Callout({ id, text, spot, waiting }: { id: string; text: string; spot: CalloutSpot; waiting: boolean }) {
+export function Callout({ id, text, spot, waiting, leaving = false }: { id: string; text: string; spot: CalloutSpot; waiting: boolean; leaving?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<{ x: number; y: number; side: Side; w: number; h: number } | null>(null);
   useLayoutEffect(() => {
@@ -163,7 +163,7 @@ export function Callout({ id, text, spot, waiting }: { id: string; text: string;
   return (
     <>
       {leader && (
-        <svg className="callout-leader" key={`l-${id}`} aria-hidden="true">
+        <svg className="callout-leader" key={`l-${id}`} data-leaving={leaving ? "" : undefined} aria-hidden="true">
           <line x1={leader[0].x} y1={leader[0].y} x2={leader[1].x} y2={leader[1].y} />
           <circle cx={leader[1].x} cy={leader[1].y} r="2.5" />
         </svg>
@@ -173,6 +173,7 @@ export function Callout({ id, text, spot, waiting }: { id: string; text: string;
         key={id}
         className={`callout${waiting ? " waiting" : ""}`}
         data-placed={at ? "" : undefined}
+        data-leaving={leaving ? "" : undefined}
         data-side={at?.side}
         style={at ? { left: at.x, top: at.y } : undefined}
         aria-hidden="true"

@@ -4,6 +4,7 @@ import { Suspense, lazy, useEffect, useRef, useState, type CSSProperties } from 
 import { Sim } from "@/lib/sim/engine/core";
 import { betterIs, changeSize, formatChange, formatClock, formatDiff, formatMetric, formatTarget, measure, toneOf, type MetricId, type MetricSpec } from "@/lib/sim/metrics";
 import { stepGrid } from "@/lib/lessons/beats";
+import { HOLD, TAU } from "@/lib/motion";
 import { record } from "@/lib/record";
 import type { SceneSpec } from "@/lib/sim/types";
 import { useMode, useReducedMotion, useVisible } from "./hooks";
@@ -144,9 +145,13 @@ export function useLiveSims(
     setPlaying(!reduced);
     started.current = true;
   };
+  /** One press of Step: a moment of the scene, played. Under reduced motion the same moment passes without motion. */
   const step = () => {
     setPlaying(false);
-    loop.current.stepUntil = performance.now() + 700;
+    if (reduced) {
+      stepGrid(list, HOLD.step * timeScale * loop.current.speed, loop.current.onGrid);
+      setTick((t) => t + 1);
+    } else loop.current.stepUntil = performance.now() + HOLD.step;
   };
   const toggle = () => setPlaying((p) => !p);
   const refresh = () => setTick((t) => t + 1);
@@ -267,20 +272,34 @@ function useCues() {
   };
 }
 
-/** Smooths a stream of values so numbers glide instead of flickering at 11 updates a second. */
+/**
+ * Smooths a stream of values so numbers glide instead of flickering at 11 updates a second. The glide runs on the
+ * clock, not on how often the table happens to render, and it finishes: while a number is still short of its value the
+ * table draws again by itself, so a scene paused on a beat settles on the number the beat quotes.
+ */
 export function useSmoothed() {
-  const prev = useRef<Map<string, number>>(new Map());
+  /** What the last drawing showed, and when: read while rendering, written only once it is on screen. */
+  const shown = useRef({ at: 0, values: new Map<string, number>() });
+  const [, redraw] = useState(0);
+  const now = performance.now();
+  const w = 1 - Math.exp(-Math.min(250, now - shown.current.at) / TAU.number);
+  const values = new Map<string, number>();
+  let short = false;
+  useEffect(() => {
+    shown.current = { at: now, values };
+    if (!short) return;
+    const t = setTimeout(() => redraw((n) => n + 1), 100);
+    return () => clearTimeout(t);
+  });
   return (key: string, v: number | null, m: MetricSpec) => {
-    if (v === null) {
-      prev.current.delete(key);
-      return null;
-    }
+    if (v === null) return null;
     if (m.id === "queue" || m.id === "servers" || m.id === "conflicts" || m.id === "inRotation" || m.id === "unsynced") return v;
-    const p = prev.current.get(key);
+    const p = shown.current.values.get(key);
     // Glide toward the value, and land on it once the gap is too small to show (a share easing to 0 reaches 0).
-    const step = p === undefined ? v : p + (v - p) * 0.35;
+    const step = p === undefined ? v : p + (v - p) * w;
     const next = Math.abs(step - v) < 1e-4 * Math.max(1, Math.abs(v)) ? v : step;
-    prev.current.set(key, next);
+    values.set(key, next);
+    if (next !== v) short = true;
     return next;
   };
 }
@@ -288,10 +307,13 @@ export function useSmoothed() {
 export function useHistory(sim: Sim, metrics: MetricSpec[], values: (number | null)[]) {
   const history = useRef<Record<string, number[]>>({});
   const lastPush = useRef(-1);
+  const world = useRef(sim);
   useEffect(() => {
-    if (sim.t < lastPush.current) {
+    // Another world (a step switch) or an earlier moment (a restart) starts the lines again: they never mix two worlds.
+    if (sim.t < lastPush.current || world.current !== sim) {
       history.current = {};
       lastPush.current = -1;
+      world.current = sim;
     }
     if (sim.t - lastPush.current < 50) return;
     lastPush.current = sim.t;
@@ -507,9 +529,12 @@ export function MetricSummary({ metric, columns, verdict, onOpen }: { metric: Me
   );
 }
 
+/** A line's height holds still while its tallest point slides out of view: the scale steps down in halves, not by the frame. */
+const steady = (peak: number) => 2 ** Math.ceil(Math.log2(Math.max(peak, 1e-9) * 1.1));
+
 export function Spark({ data }: { data: number[] }) {
   if (data.length < 2) return <svg className="spark" viewBox="0 0 60 18" aria-hidden="true" />;
-  const max = Math.max(...data, 1e-9) * 1.1;
+  const max = steady(Math.max(...data));
   const pts = data.map((d, i) => `${((i / (HISTORY - 1)) * 60).toFixed(1)},${(17 - (d / max) * 15).toFixed(1)}`).join(" ");
   return (
     <svg className="spark" viewBox="0 0 60 18" aria-hidden="true">
