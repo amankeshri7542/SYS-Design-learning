@@ -1133,6 +1133,80 @@ main:has(> .site-head) {
   gap: 4px 18px;
 }
 
+/* The tour: a chip a step, the story so far. The step on show is filled; the ones behind it are ticked off by weight.
+   Phones follow it on the strip's pips instead (the chips would push the ride's button out of reach). */
+.hero-tour {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0 0 2px;
+  list-style: none;
+}
+
+.hero-tour button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 0 12px 0 6px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-round);
+  color: var(--muted);
+  font: 600 var(--fs-meta)/1 var(--font-body);
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+
+.hero-tour button span {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--r-round);
+  background: var(--track);
+  color: var(--ink-2);
+  font: 700 11px/1 var(--font-mono);
+}
+
+.hero-tour button:hover,
+.hero-tour button.past {
+  color: var(--ink-2);
+}
+
+.hero-tour button:hover {
+  border-color: var(--muted);
+}
+
+.hero-tour button[aria-current] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.hero-tour button[aria-current] span {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.hero-learn {
+  margin-left: auto;
+  font: 700 var(--fs-meta)/1.2 var(--font-body);
+}
+
+.hero-learn a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+}
+
+@media (max-width: 640px) {
+  .hero-tour {
+    display: none;
+  }
+}
+
 .hero-bar .mrow {
   grid-template-columns: auto auto;
   padding: 0;
@@ -1241,6 +1315,106 @@ main:has(> .site-head) {
 .section-sub {
   max-width: 60ch;
   margin: 0;
+  color: var(--ink-2);
+}
+
+/* The path, chapter by chapter: the order to take the lessons in, as a story with a promise per chapter. */
+.path-chapters {
+  margin-top: var(--sp-6);
+  padding-top: var(--sp-5);
+  border-top: 1px solid var(--rule);
+}
+
+.path-chapters h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.path-chapters > p {
+  max-width: 68ch;
+  margin: 6px 0 var(--sp-4);
+  color: var(--ink-2);
+  font-size: var(--fs-ui);
+}
+
+.chapters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
+  gap: 2px var(--sp-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chapters a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 14px;
+  min-height: 44px;
+  padding: 10px 8px 12px;
+  border-top: 1px solid var(--rule);
+  color: var(--ink);
+  text-decoration: none;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.chapters a:hover {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+
+.chapter-n {
+  grid-row: span 3;
+  color: var(--muted);
+  font: 700 var(--fs-meta)/1.5 var(--font-mono);
+}
+
+.chapters .here .chapter-n {
+  color: var(--accent-ink);
+}
+
+.chapter-name {
+  font: 700 var(--fs-body)/1.3 var(--font-body);
+}
+
+.chapters a:hover .chapter-name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.chapter-promise {
+  color: var(--ink-2);
+  font-size: var(--fs-ui);
+  line-height: 1.4;
+}
+
+.chapter-pips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.chapter-pips i {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--r-round);
+  box-shadow: inset 0 0 0 2px var(--lc);
+}
+
+.chapter-pips i.on {
+  background: var(--lc);
+}
+
+.chapter-pips em {
+  margin-left: 6px;
+  color: var(--muted);
+  font: 400 var(--fs-caption)/1.2 var(--font-mono);
+}
+
+.chapters .here .chapter-pips em {
   color: var(--ink-2);
 }
 
@@ -1762,6 +1936,18 @@ main:has(> .site-head) {
     opacity: 0;
     transform: translateY(-4px) scale(0.97);
   }
+}
+
+/* A word that names a dot wears it (`wearing` in rich.tsx): the text is the legend. The pair never breaks apart. */
+.dot-word {
+  white-space: nowrap;
+}
+
+.dot-word .dot {
+  width: 0.82em;
+  height: 0.82em;
+  margin-right: 0.28em;
+  vertical-align: -0.04em;
 }
 
 /* Leaving (`useLeaving` in hooks.ts): whatever is taken off the screen goes in one short fade, and takes no more
@@ -3095,6 +3281,129 @@ main:has(> .site-head) {
 @media (pointer: coarse) {
   .recap-rides a {
     min-height: 40px;
+  }
+}
+
+/* Where a lesson sits in the story, over its question: its chapter, and the lesson it builds on in that lesson's own
+   rule. It gives way on a short laptop screen, where a step has to fit without scrolling. */
+.before {
+  display: grid;
+  gap: 5px;
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  line-height: 1.35;
+}
+
+.before p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 1px 8px;
+  margin: 0;
+}
+
+.before-tag {
+  color: var(--lc-ink);
+  font: 700 11px/1.4 var(--font-mono);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.before a {
+  color: var(--ink-2);
+  font-weight: 700;
+  text-decoration-color: var(--rule);
+}
+
+.before a:hover {
+  text-decoration-color: currentColor;
+}
+
+.before-rule {
+  flex-basis: 100%;
+}
+
+@media (min-width: 901px) and (max-height: 799px) {
+  .before {
+    display: none;
+  }
+}
+
+/* The Recap: how the prediction and the checks went, and the next stop by the question it answers. */
+.recap-tally {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--fs-ui);
+}
+
+.up-next {
+  display: grid;
+  gap: 4px;
+  margin: 2px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+
+.up-next a {
+  color: var(--ink);
+  font: 700 var(--fs-body)/1.3 var(--font-body);
+}
+
+.up-next > span:last-child {
+  color: var(--ink-2);
+  font: 500 var(--fs-body)/1.4 var(--font-body);
+}
+
+.up-next.chapter-end a {
+  font: inherit;
+  font-weight: 700;
+}
+
+/* A journey's lessons, under its hint: where to look when stuck. The ones already seen are ticked. */
+.story-rode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  margin: 8px 0 0;
+  font-size: var(--fs-meta);
+}
+
+.story-rode span {
+  color: var(--muted);
+  font: 700 11px/1.4 var(--font-mono);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.story-rode a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+.story-rode a.seen::before {
+  margin-right: 4px;
+  color: var(--t-ok);
+  content: "\2713";
+}
+
+/* Touch layouts: the story's links (what a lesson builds on, the next stop, a journey's lessons) are words in a
+   sentence on a desktop, and 40px targets where a finger presses them. */
+@media (pointer: coarse), (max-width: 760px), (orientation: landscape) and (max-height: 520px) {
+  .before a,
+  .up-next a,
+  .story-rode a {
+    display: inline-flex;
+    align-items: center;
+    min-width: 40px;
+    min-height: 40px;
+  }
+  .before p {
+    align-items: center;
   }
 }
 

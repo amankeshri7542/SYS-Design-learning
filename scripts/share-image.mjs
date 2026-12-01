@@ -36,6 +36,8 @@ const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, dev
 await page.goto(`${base}/`);
 await page.addStyleTag({ content: CARD });
 await page.locator(".hero-fig canvas").waitFor();
+// The picture shows the whole system: the last step of the scene's tour.
+await page.locator(".hero-tour button").last().click();
 await page.evaluate(() => document.fonts.ready);
 // Let the scene fill with traffic.
 await page.waitForTimeout(Number(process.env.WAIT ?? 9000));

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { SiteFooter, SiteHeader } from "@/components/site";
+import { ChapterList } from "@/components/chapters";
 import { HeroScene } from "@/components/hero";
 import { Start } from "@/components/home-start";
 import { Journeys } from "@/components/journeys";
@@ -57,6 +58,11 @@ export default function Home() {
           </p>
         </div>
         <RouteMap />
+        <div className="path-chapters">
+          <h3>The path, chapter by chapter</h3>
+          <p>The map shows the lessons by topic. This is the order to take them in: each chapter starts where the last one&rsquo;s answer ran out.</p>
+          <ChapterList />
+        </div>
         <div className="fast-lane">
           <h3>Short on time? The interview fast lane</h3>
           <ol>

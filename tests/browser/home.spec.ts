@@ -18,7 +18,10 @@ test("the live scene is in the first screen, and the ride's button within a scre
 test("the live scene's parts open their cards, which point at the lessons that teach them", async ({ page }) => {
   await page.goto("/");
   await page.locator(".hero-fig").scrollIntoViewIfNeeded();
-  await page.locator(".hero-fig").getByRole("button", { name: "What is Load balancer?" }).click();
+  // The balancer joins in the tour's third step: jump there where the chips show, or let the tour reach it (phones).
+  const chip = page.locator(".hero-tour button", { hasText: "Share the work" });
+  if (await chip.isVisible()) await chip.click();
+  await page.locator(".hero-fig").getByRole("button", { name: "What is Load balancer?" }).click({ timeout: 25_000 });
   const card = page.getByRole("dialog", { name: "Load balancer" });
   await expect(card).toBeVisible();
   await expect(card.getByRole("link", { name: /Learn more in F3 Load balancing/ })).toBeVisible();

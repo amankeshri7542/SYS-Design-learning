@@ -114,6 +114,17 @@ export interface PageNav {
   learn?: Record<string, { code: string; title: string }>;
   /** The journeys that ride this lesson: its Recap points at them. */
   rides?: LessonMeta[];
+  /**
+   * What the lesson follows, with that lesson's rule in its own words: the last lesson it is best seen after
+   * (`required`), or failing that the stop before it on the path.
+   */
+  before?: { slug: string; code: string; title: string; rule: string; required: boolean };
+  /** The next stop's question (a lesson's hook, a journey's why): how the Recap introduces it. */
+  after?: string;
+  /** A journey's lessons (its `requires`), in ride order: where its hints point a rider who is stuck. */
+  rode?: LessonMeta[];
+  /** Where the stop sits in the story: its chapter (`CHAPTERS`), and its place among that chapter's stops. */
+  chapter?: { n: number; of: number; name: string; at: number; stops: number };
 }
 
 /** An entry's words (`words.ts`): kept apart from its metadata, so a page carries only its own. */

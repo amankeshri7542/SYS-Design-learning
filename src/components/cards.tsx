@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { Check, Focus } from "@/lib/lessons/beats";
-import type { Lesson, LessonMeta } from "@/lib/lessons/types";
+import type { Lesson, LessonMeta, PageNav } from "@/lib/lessons/types";
 import { record } from "@/lib/record";
 import { Mark } from "./beats";
 import { Rich } from "./term";
@@ -32,7 +32,7 @@ export function WatchList({ items }: { items: { id: string; text: string; seen: 
 }
 
 /** A question on the Recap. Any answer shows the same line of why; a wrong one also points the stage at the answer. */
-export function CheckCard({ c, n, onWrong }: { c: Check; n: number; onWrong: (f: Focus) => void }) {
+export function CheckCard({ c, n, onWrong, onDone }: { c: Check; n: number; onWrong: (f: Focus) => void; onDone?: (right: boolean) => void }) {
   const [chose, setChose] = useState<number | null>(null);
   const done = chose !== null;
   return (
@@ -54,6 +54,7 @@ export function CheckCard({ c, n, onWrong }: { c: Check; n: number; onWrong: (f:
             onClick={() => {
               setChose(i);
               record("check", { n, chosen: i, correct: i === c.answer });
+              onDone?.(i === c.answer);
               if (i !== c.answer && c.focus) onWrong(c.focus);
             }}
           >
@@ -131,10 +132,33 @@ export function FeelCard() {
  * The last tab: the rule, the why, the claim in numbers, the checks, the takeaways (with the journeys that use the idea),
  * and how the lesson felt.
  */
-export function Recap({ lesson, claim, rides = [], onWrong }: { lesson: Lesson; claim: string | null; rides?: LessonMeta[]; onWrong: (f: Focus) => void }) {
+export function Recap({
+  lesson,
+  claim,
+  rides = [],
+  next,
+  after,
+  chapter,
+  predicted,
+  onWrong,
+}: {
+  lesson: Lesson;
+  claim: string | null;
+  rides?: LessonMeta[];
+  /** The next stop on the path, and its question. */
+  next?: LessonMeta;
+  after?: string;
+  /** The lesson's chapter: its last stop says so, and offers the chapter's parts as a system to build. */
+  chapter?: PageNav["chapter"];
+  /** How the prediction went, if one was made. */
+  predicted?: boolean;
+  onWrong: (f: Focus) => void;
+}) {
   // Read once, as the Recap opens: a sentence whose numbers flicker is hard to read.
   const [sentence] = useState(claim);
+  const [checked, setChecked] = useState<Record<number, boolean>>({});
   const t = lesson.takeaways;
+  const answered = Object.values(checked);
   return (
     <>
       <h2 className="step-title">What to remember</h2>
@@ -146,8 +170,16 @@ export function Recap({ lesson, claim, rides = [], onWrong }: { lesson: Lesson; 
         </p>
       )}
       {lesson.checks?.map((c, i) => (
-        <CheckCard key={c.prompt} c={c} n={i + 1} onWrong={onWrong} />
+        <CheckCard key={c.prompt} c={c} n={i + 1} onWrong={onWrong} onDone={(ok) => setChecked((was) => ({ ...was, [i]: ok }))} />
       ))}
+      {/* How it went, in plain numbers: no score to chase, only what was predicted and checked. */}
+      {(predicted !== undefined || answered.length > 0) && (
+        <p className="recap-tally" aria-live="polite">
+          <span className="card-eyebrow">So far</span>{" "}
+          {predicted !== undefined && `Your prediction ${predicted ? "held" : "did not hold"}${answered.length ? ", and " : "."}`}
+          {answered.length > 0 && `${answered.filter(Boolean).length} of ${answered.length} ${answered.length === 1 ? "check" : "checks"} right.`}
+        </p>
+      )}
       <dl className="takeaways">
         <div>
           <dt>Use it when</dt>
@@ -180,6 +212,27 @@ export function Recap({ lesson, claim, rides = [], onWrong }: { lesson: Lesson; 
           </div>
         )}
       </dl>
+      {chapter && chapter.at === chapter.stops && (
+        // A chapter's last stop: its parts are all on the table, so the sandbox is the place to try them together.
+        <p className="up-next chapter-end">
+          <span className="card-eyebrow">
+            End of chapter {chapter.n} of {chapter.of}
+          </span>
+          <span>
+            That closes &ldquo;{chapter.name}&rdquo;. <Link href="/my-system">Put its parts together in a system of your own</Link>.
+          </span>
+        </p>
+      )}
+      {next && after && (
+        // The next stop, by the question it answers: the path reads on instead of stopping.
+        <p className="up-next">
+          <span className="card-eyebrow">Up next</span>
+          <Link href={`/learn/${next.slug}`} transitionTypes={["nav-forward"]}>
+            {next.code} {next.title}
+          </Link>
+          <span>{after}</span>
+        </p>
+      )}
       <FeelCard />
     </>
   );

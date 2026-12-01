@@ -12,6 +12,7 @@ import { BeatStrip } from "./strip";
 import { record, secondsOpen } from "@/lib/record";
 import { useFollow } from "./follow";
 import { useTouch } from "./hooks";
+import { useVisited } from "./visited";
 import { KeyPopover } from "./key";
 import { ArrowIcon, BoltIcon, Clock, Compare, MetricSummary, Transport, useLiveSims } from "./live";
 import { Shell, usePlayerKeys } from "./shell";
@@ -261,6 +262,7 @@ export function LessonPlayer({ lesson, nav }: { lesson: Lesson; nav: PageNav }) 
             <div id="step-panel" role="tabpanel" aria-labelledby={`tab-${step}`} className="step" key={step}>
               {step < last ? (
                 <>
+                  {step === 0 && (nav.before || nav.chapter) && <Before from={nav.before} chapter={nav.chapter} />}
                   {step === 0 && lesson.hook && (
                     <p className="hook">
                       <Rich text={lesson.hook} />
@@ -317,7 +319,16 @@ export function LessonPlayer({ lesson, nav }: { lesson: Lesson; nav: PageNav }) 
                 </>
               ) : (
                 <Suspense fallback={null}>
-                  <Recap lesson={lesson} claim={b.claim} rides={nav.rides} onWrong={(f) => b.show(f, 6000)} />
+                  <Recap
+                    lesson={lesson}
+                    claim={b.claim}
+                    rides={nav.rides}
+                    next={next}
+                    after={nav.after}
+                    chapter={nav.chapter}
+                    predicted={b.predict && b.predict.answer != null ? b.predict.answer === b.predict.def.answer : undefined}
+                    onWrong={(f) => b.show(f, 6000)}
+                  />
                 </Suspense>
               )}
             </div>
@@ -373,6 +384,37 @@ export function LessonPlayer({ lesson, nav }: { lesson: Lesson; nav: PageNav }) 
         }
       />
     </TermProvider>
+  );
+}
+
+/**
+ * Where this lesson sits in the story, over its question: its chapter and place in it, and the lesson it builds on
+ * (or the stop before), in that lesson's own rule, so each stop begins where another ended. Until that lesson has been
+ * seen it reads as advice, not as memory.
+ */
+function Before({ from, chapter }: { from?: PageNav["before"]; chapter?: PageNav["chapter"] }) {
+  const { visited, ready } = useVisited();
+  const seen = !ready || !from || visited.has(from.slug);
+  return (
+    <div className="before">
+      {chapter && (
+        <p>
+          <span className="before-tag">
+            Chapter {chapter.n} · stop {chapter.at} of {chapter.stops}
+          </span>
+          <span>{chapter.name}</span>
+        </p>
+      )}
+      {from && (
+        <p>
+          <span className="before-tag">{!from.required ? "Last stop" : seen ? "Builds on" : "Best after"}</span>
+          <Link href={`/learn/${from.slug}`} transitionTypes={BACK}>
+            {from.code} {from.title}
+          </Link>
+          <span className="before-rule">{from.rule}</span>
+        </p>
+      )}
+    </div>
   );
 }
 

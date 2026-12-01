@@ -443,8 +443,7 @@ function RouteBoard({ visited, next }: { visited: Set<string>; next?: LessonMeta
 
 /** The route: the poster on wide screens, the board on narrow ones (CSS picks). Both read the visited list once. */
 export function RouteMap() {
-  const { visited } = useVisited();
-  const last = [...visited].pop() ?? null;
+  const { visited, last } = useVisited();
   const next = nextFor(last, visited) ?? nextFor(null, visited);
   return (
     <>

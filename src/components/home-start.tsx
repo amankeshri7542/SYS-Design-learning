@@ -17,10 +17,9 @@ const RIDE_NAME = "How the web answers you";
  * and the lines show how far along each one is.
  */
 export function Start() {
-  const { visited, ready } = useVisited();
+  const { visited, last, ready } = useVisited();
   const rideDone = ready && RIDE.every((s) => visited.has(s.slug));
   if (rideDone) {
-    const last = [...visited].pop() ?? null;
     const next = nextFor(last, visited) ?? nextFor(null, visited);
     return (
       <>

@@ -17,6 +17,7 @@ import { useSceneBeats } from "./scene-beats";
 import { Shell, usePlayerKeys } from "./shell";
 import { Stage } from "./stage";
 import { SystemEditor } from "./system-editor";
+import { COURSE } from "@/lib/lessons";
 
 type Tab = "design" | "breaks" | "compare";
 const TABS: { id: Tab; name: string }[] = [
@@ -41,6 +42,9 @@ function metricsOf(doc: SystemDoc, worlds: Compiled[]): MetricSpec[] {
   else if (queues.length) out.push({ id: "queue", label: "Jobs waiting", nodes: queues, hint: "Jobs waiting in queues for a worker, right now." });
   return out;
 }
+
+/** Every live lesson by slug: what a part's card links to ("Learn more in C1 Caching"). */
+const LEARN = Object.fromEntries(COURSE.map((e) => [e.slug, { code: e.code, title: e.title }]));
 
 /**
  * A system someone describes, running: the stage is the hero, the panel edits it, says what breaks if each part dies,
@@ -194,7 +198,8 @@ export function SystemPlayer({
     },
     [compiled],
   );
-  const explain = useMemo<Explain>(() => ({ lesson: "", edit }), [edit]);
+  // A part's card points at the lesson that teaches it, as a lesson's cards do.
+  const explain = useMemo<Explain>(() => ({ lesson: "", edit, learn: LEARN }), [edit]);
 
   const metrics = useMemo(() => metricsOf(editing, worlds), [editing, worlds]);
   const columns = worlds.map((_, i) => ({ label: i === 0 ? "Yours" : "Changed", sim: live.sims[i], active: i === shown }));

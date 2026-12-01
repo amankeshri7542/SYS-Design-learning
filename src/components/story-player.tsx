@@ -12,6 +12,7 @@ import { BeatStrip } from "./strip";
 import { KeyPopover } from "./key";
 import { ArrowIcon, Clock, Transport, freshNote, useLiveSims } from "./live";
 import { useSceneBeats } from "./scene-beats";
+import { useVisited } from "./visited";
 import { MetricList } from "./scene-run";
 import { Shell, usePlayerKeys } from "./shell";
 import { Stage } from "./stage";
@@ -164,6 +165,7 @@ export function StoryPlayer({ meta, nav, why, def }: { meta: LessonMeta; nav: Pa
             <details className="story-hint">
               <summary>Hint</summary>
               <p>{S.hint}</p>
+              {!!nav.rode?.length && <Rode lessons={nav.rode} />}
             </details>
           </div>
           <div className="story-build" role="group" aria-label="Architecture">
@@ -216,6 +218,24 @@ export function StoryPlayer({ meta, nav, why, def }: { meta: LessonMeta; nav: Pa
         </>
       }
     />
+  );
+}
+
+/**
+ * The lessons a journey rides, under its hint: each shows one of the ideas the journey needs, so a rider who is stuck
+ * knows where to look. The ones already seen are ticked.
+ */
+function Rode({ lessons }: { lessons: LessonMeta[] }) {
+  const { visited } = useVisited();
+  return (
+    <p className="story-rode">
+      <span>It rides</span>
+      {lessons.map((l) => (
+        <Link key={l.slug} href={`/learn/${l.slug}`} className={visited.has(l.slug) ? "seen" : undefined} transitionTypes={BACK}>
+          {l.code} {l.title}
+        </Link>
+      ))}
+    </p>
   );
 }
 

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { CATALOG, COURSE, FAST_LANE, LINES, PATH, STORIES, entryOf, getLesson, isReady, lessonsOn, neighbours, nextFor } from "../src/lib/lessons";
+import { CATALOG, CHAPTERS, COURSE, FAST_LANE, LINES, PATH, STORIES, chapterOf, chapters, entryOf, getLesson, isReady, lessonsOn, neighbours, nextFor } from "../src/lib/lessons";
 import { ALL_LESSONS, ALL_STORIES, SCENE_DEFS, STORY_DEFS, lessonOf } from "../src/lib/lessons/all";
-import { HERO } from "../src/lib/lessons/hero";
+import { HERO, TOUR, tourScene } from "../src/lib/lessons/hero";
 import { SCENES } from "../src/lib/lessons/scenes";
 import { STORY_MODULES } from "../src/lib/lessons/stories";
 import { holds, type StoryDef } from "../src/lib/lessons/story";
@@ -417,3 +417,52 @@ function bestStreak(def: StoryDef, design: Values, stage: number) {
   }
   return best;
 }
+
+test("the chapters cover the path exactly, in order, each a short stretch with one promise", () => {
+  const starts = CHAPTERS.map((c) => PATH.indexOf(c.first));
+  assert.equal(starts[0], 0, "the first chapter starts the path");
+  assert.ok(starts.every((at, i) => at >= 0 && (i === 0 || at > starts[i - 1])), "every chapter starts on the path, after the one before");
+  const all = chapters();
+  assert.deepEqual(all.flatMap((c) => c.stops.map((e) => e.slug)), COURSE.map((e) => e.slug), "every live stop is in exactly one chapter, in path order");
+  for (const c of all) {
+    assert.ok(c.stops.length >= 3 && c.stops.length <= 8, `chapter ${c.n} "${c.name}" has ${c.stops.length} stops (3 to 8)`);
+    assert.ok(c.name.split(/\s+/).length <= 6, `"${c.name}" is six words at most`);
+    assert.ok(c.promise.length <= 100 && c.promise.endsWith("."), `chapter ${c.n}'s promise is one line`);
+  }
+  assert.equal(new Set(all.map((c) => c.name)).size, all.length, "no name twice");
+  // The first chapter is the home page's first ride, and the last is the journeys that no chapter ends on.
+  assert.deepEqual(all[0].stops.map((e) => e.slug), COURSE.slice(0, 5).map((e) => e.slug));
+  assert.ok(all[all.length - 1].stops.every((e) => e.kind === "story"));
+  assert.deepEqual(chapterOf(COURSE[0].slug), { n: 1, of: all.length, name: all[0].name, at: 1, stops: 5 });
+  assert.equal(chapterOf("capstone")?.at, chapterOf("capstone")?.stops, "the first journey closes its chapter");
+});
+
+test("the home page's tour: each step is one line about parts that are there, names a live lesson, and follows from the last", () => {
+  assert.ok(TOUR.length >= 4 && TOUR.length <= 6);
+  assert.equal(TOUR[TOUR.length - 1].ms, 0, "the last step stays");
+  for (const compact of [false, true]) {
+    const stops = TOUR.filter((s) => !(compact && s.wide));
+    // One running system, reshaped step by step, as the page does it.
+    const sim = new Sim(tourScene(stops[0], compact));
+    stops.forEach((s, i) => {
+      if (i) sim.reconfigure(tourScene(s, compact));
+      sim.step(600);
+      const ids = new Set(tourScene(s, compact).nodes.map((n) => n.id));
+      assert.ok(words(s.text) <= 16, `${s.id}: ${words(s.text)} words`);
+      assert.ok(words(s.name) <= 3, `${s.id}: a chip is three words at most`);
+      for (const n of s.focus) assert.ok(ids.has(n), `tour (compact ${compact}): ${s.id} points at ${n}`);
+      assert.ok(getLesson(s.learn), `${s.id} names a live lesson`);
+      assert.ok(i === 0 || ids.size >= new Set(tourScene(stops[i - 1], compact).nodes.map((n) => n.id)).size, `${s.id} only ever adds parts`);
+      if (i < stops.length - 1) assert.ok(s.ms >= 3000, `${s.id} stays long enough to read`);
+    });
+    assert.ok(sim.done.length > 0, "the system answers requests through every step");
+  }
+  // The crowd is real: by the end of its step one server has a line.
+  const crowd = new Sim(tourScene(TOUR[1], false));
+  crowd.step(600);
+  assert.ok(crowd.nodes.get("s2")!.queue.length >= 5, "a line forms at the lone server");
+  // The whole system, rested, is healthy: the line is gone and almost nothing fails.
+  const whole = new Sim(tourScene(TOUR[TOUR.length - 1], false));
+  whole.step(1500);
+  assert.ok([...whole.nodes.values()].every((n) => n.queue.length < 8), "no long line anywhere before the first crash");
+});
