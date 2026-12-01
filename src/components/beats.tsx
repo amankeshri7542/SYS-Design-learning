@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useRef, useState } from "react";
-import { BeatRunner, fillIn, placeholdersIn, plainText, termsIn, type Fired, type Focus, type Prediction } from "@/lib/lessons/beats";
+import { BeatRunner, fillIn, placeholdersIn, plainText, termsIn, type Fired, type Focus, type Prediction , type RunnerSnap } from "@/lib/lessons/beats";
 import { beatsOf, holdsTraffic, type Lesson } from "@/lib/lessons/types";
 import type { Sim } from "@/lib/sim/engine";
 import { formatMetric, measure } from "@/lib/sim/metrics";
@@ -18,6 +18,8 @@ interface State {
   /** Every beat fired, in order across the lesson's steps: how the live region knows a beat is new. */
   seq: number;
   seqOf: WeakMap<Fired, number>;
+  /** What each fired beat left behind, for going back to it: the inputs so far, every runner, and the prediction's notes. */
+  snaps: WeakMap<Fired, { keep: number; runners: RunnerSnap[]; marks: Record<string, string>; raw: { before: number | null; after: number | null }; line: string | null; claim: string | null }>;
   /** The prediction: its noted numbers, the answer (null when skipped), and the line its reveal adds. */
   marks: Record<string, string>;
   raw: { before: number | null; after: number | null };
@@ -55,7 +57,14 @@ export function useBeats(lesson: Lesson, step: number) {
   const prediction = ask >= 0 ? figs[ask].predict! : null;
   const revealStep = prediction ? figs.findIndex((f) => beatsOf(f).some((b) => b.id === prediction.reveal.beat)) : -1;
   const ctx = useMemo(() => ({ tones: figs.map((f) => f.tone), metrics: figs.flatMap((f) => f.metrics) }), [figs]);
-  const state = useRef<State>({ sims: null, runners: [], seq: 0, seqOf: new WeakMap(), marks: {}, raw: { before: null, after: null }, answer: undefined, line: null, claim: null });
+  const state = useRef<State>({ sims: null, runners: [], seq: 0, seqOf: new WeakMap(), snaps: new WeakMap(), marks: {}, raw: { before: null, after: null }, answer: undefined, line: null, claim: null });
+  /** How many inputs the worlds have been given so far (`live.inputs`): a beat's snapshot notes it. */
+  const inputsRef = useRef<() => number>(() => 0);
+  /** Everything a beat left behind as it fired: enough to stand there again once the worlds are rebuilt to its moment. */
+  const snap = (sims: Sim[], fired: Fired) => {
+    const s = state.current;
+    s.snaps.set(fired, { keep: inputsRef.current(), runners: s.runners.map((r, j) => r.snapshot(sims[j])), marks: { ...s.marks }, raw: { ...s.raw }, line: s.line, claim: s.claim });
+  };
   const claim = (figs[1] ?? figs[0]).headline;
   const shownRef = useRef(recap ? -1 : shown);
   shownRef.current = recap ? -1 : shown;
@@ -65,14 +74,13 @@ export function useBeats(lesson: Lesson, step: number) {
   // Beats fired before the step was (re)entered are not announced again.
   const entered = useRef({ step, seq: 0 });
   if (entered.current.step !== step) entered.current = { step, seq: state.current.seq };
-  const [replay, setReplay] = useState<{ step: number; index: number } | null>(null);
   const [focusOverride, setFocusOverride] = useState<{ focus: Focus; until: number } | null>(null);
 
   const runnersFor = useCallback(
     (sims: Sim[]) => {
       const s = state.current;
       if (s.sims !== sims) {
-        Object.assign(s, { sims, marks: {}, raw: { before: null, after: null }, answer: undefined, line: null, claim: null });
+        Object.assign(s, { sims, snaps: new WeakMap(), marks: {}, raw: { before: null, after: null }, answer: undefined, line: null, claim: null });
         s.runners = figs.map(
           (f, i) =>
             new BeatRunner(seqs[i], {
@@ -119,6 +127,7 @@ export function useBeats(lesson: Lesson, step: number) {
           s.line = fillIn(prediction.reveal.text, { sims, ...ctx, current: i, marks: s.marks });
         }
       }
+      if (fired) snap(sims, fired);
       const brk = figs[i].break;
       if (fired && brk && fired.beat.id === brk.beat && isOnRef.current(brk.action)) r.release();
       const asked = r.waiting === "ask" && was !== "ask";
@@ -138,12 +147,13 @@ export function useBeats(lesson: Lesson, step: number) {
   const bind = (live: Live, faults: { run: (id: string, on: boolean) => void; isOn: (id: string) => boolean }) => {
     startRef.current = live.start;
     isOnRef.current = faults.isOn;
+    inputsRef.current = () => live.inputs.current.length;
     const runners = runnersFor(live.sims);
     const s = state.current;
     const r = recap ? null : runners[shown];
     const brk = recap ? undefined : figs[shown].break;
 
-    const at = r ? (replay?.step === step ? replay.index : r.fired.length - 1) : -1;
+    const at = r ? r.fired.length - 1 : -1;
     const cur = r?.fired[at];
     const beat: BeatView | null =
       r && cur
@@ -165,7 +175,6 @@ export function useBeats(lesson: Lesson, step: number) {
     /** Move on: release a paused beat (firing the break's fault), skip the question, or bring on the next beat. */
     const next = (): "beat" | "step" => {
       if (!r) return "step";
-      setReplay(null);
       if (r.waiting === "beat") {
         if (brk && r.current?.beat.id === brk.beat && !faults.isOn(brk.action)) faults.run(brk.action, true);
         r.release();
@@ -187,12 +196,35 @@ export function useBeats(lesson: Lesson, step: number) {
       // Its moment never came (a knob changed the scene, or a step was skipped): show it anyway rather than stick.
       if (!found) {
         const f = r.skip(live.sims[shown]);
-        if (f) state.current.seqOf.set(f, ++state.current.seq);
+        if (f) {
+          state.current.seqOf.set(f, ++state.current.seq);
+          snap(live.sims, f);
+        }
         stop = !!f?.beat.pause;
       }
       if (stop) live.pause();
       return "beat";
     };
+
+    /**
+     * Go back to a beat of this step: the worlds are rebuilt to the moment it fired and every runner stands where it
+     * stood then, so the scene plays on from there as it did (a beat that held the scene holds it again).
+     */
+    const rewind = (index: number) => {
+      const f = r?.fired[index];
+      const was = f && s.snaps.get(f);
+      if (!r || !f || !was) return;
+      // It plays on from there, unless the learner had stopped the scene themselves (a beat holding it is not that).
+      const plays = live.playing || r.waiting !== null;
+      live.rewindTo(f.t, was.keep);
+      runners.forEach((x, j) => x.restore(was.runners[j], live.sims[j]));
+      Object.assign(s, { marks: { ...was.marks }, raw: { ...was.raw }, line: was.line, claim: was.claim });
+      record("rewind", { at: `${shown}:${f.beat.id}` });
+      if (r.waiting === "beat" || !plays) live.pause();
+      else live.play();
+      live.refresh();
+    };
+    const pressed = brk && r ? r.fired.findIndex((f) => f.beat.id === brk.beat) : -1;
 
     const answer = (i: number | null) => {
       s.answer = i;
@@ -240,11 +272,25 @@ export function useBeats(lesson: Lesson, step: number) {
       breakDue: !!brk && r?.waiting === "beat" && r.current?.beat.id === brk.beat ? brk.action : null,
       predict: prediction ? ({ def: prediction, open: !recap && shown === ask && r?.waiting === "ask", answer: s.answer, line: s.line, step: ask, revealStep } satisfies PredictView) : null,
       next,
-      /** Show the previous beat again (the scene is not rewound). */
-      back: () => {
-        if (!r || at <= 0) return;
-        setReplay({ step, index: at - 1 });
-      },
+      /** Go back one beat: the scene itself goes back, and plays from there. */
+      back: () => rewind(at - 1),
+      /** Go back to any earlier beat of the step (the strip's pips). */
+      replay: rewind,
+      /**
+       * Watch the break again, slower: back to the beat that asked for it, the fault fired once more, and the scene at
+       * half speed until it is where it had got to. There once the break has been pressed and something has come of it.
+       */
+      again:
+        r && brk && pressed >= 0 && r.fired.length > pressed + 1
+          ? () => {
+              const until = live.sims[shown].t;
+              rewind(pressed);
+              if (!faults.isOn(brk.action)) faults.run(brk.action, true);
+              r.release();
+              live.replaySlow(until);
+              live.refresh();
+            }
+          : null,
       answer,
       /** A fault button was pressed: if the break was waiting for it, the beats carry on. */
       pressed: (id: string) => {

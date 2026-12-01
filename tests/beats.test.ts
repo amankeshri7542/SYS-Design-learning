@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { lessonOf } from "../src/lib/lessons/all";
-import { BeatRunner, GRID, fillIn, placeholdersIn, plainText, sequenceOf, stepGrid, termsIn, unresolved, wordCount, type Beat } from "../src/lib/lessons/beats";
+import { ALL_LESSONS, lessonOf } from "../src/lib/lessons/all";
+import { BeatRunner, GRID, fillIn, placeholdersIn, plainText, sequenceOf, stepGrid, termsIn, unresolved, wordCount, type Beat, type RunnerSnap } from "../src/lib/lessons/beats";
 import { beatsOf, buildSteps, defaultsOf, holdsTraffic } from "../src/lib/lessons/types";
-import { walk } from "../src/lib/lessons/walk";
+import { walk, warmOf } from "../src/lib/lessons/walk";
+import { open, rebuild, type Input } from "../src/lib/sim/replay";
 import { Sim } from "../src/lib/sim/engine";
 import { measure } from "../src/lib/sim/metrics";
 import type { NodeSpec, SceneSpec } from "../src/lib/sim/types";
@@ -206,5 +207,64 @@ test("the reference walks: every beat fires and every prediction is true", () =>
     const w = walk(lessonOf(slug)!);
     assert.deepEqual(w.missing, [], `${slug}: every beat fires`);
     assert.equal(w.prediction?.holds, true, `${slug}: the prediction's answer is what happens`);
+  }
+});
+
+test("going back to a beat: the world is rebuilt, the runner restored, and the same beats follow at the same moments", () => {
+  for (const lesson of ALL_LESSONS) {
+    const figs = lesson.figures;
+    const f = figs[0];
+    const specs = buildSteps(figs, figs.map(defaultsOf));
+    const opening = { hold: holdsTraffic(figs), warm: warmOf(lesson) };
+    let sims = open(specs, opening);
+    const inputs: Input[] = [];
+    const act = (run: Input["run"]) => {
+      run(sims);
+      inputs.push({ t: sims[0].t, run });
+    };
+    const r = new BeatRunner(beatsOf(f), {
+      timeScale: specs[0].timeScale ?? 0.1,
+      askBefore: f.predict?.before,
+      onStart: () => act((ss) => ss.forEach((s) => s.start())),
+    });
+    const fired: { at: string; t: number; snap: RunnerSnap; keep: number }[] = [];
+    // A learner who moves on at once: releases a paused beat (pressing the break when it asks), answers the question.
+    const react = () => {
+      if (r.waiting === "beat") {
+        if (f.break && r.current?.beat.id === f.break.beat) act((ss) => figs.forEach((g, j) => g.actions?.find((a) => a.id === f.break!.action)?.run(ss[j], true)));
+        r.release();
+      }
+      if (r.waiting === "ask") r.answer();
+    };
+    const play = () => {
+      for (let guard = 0; !r.done && guard < 400; guard++) {
+        const moved = stepGrid(sims, 20000, (ss) => {
+          const was = r.waiting;
+          const b = r.tick(ss[0], false, ss);
+          // The snapshot is taken as the beat fires, before the learner does anything about it.
+          if (b) fired.push({ at: `${b.beat.id}@${b.t}`, t: b.t, snap: r.snapshot(ss[0]), keep: inputs.length });
+          return !!b || (r.waiting === "ask" && was !== "ask");
+        });
+        if (!moved) break;
+        react();
+      }
+    };
+    play();
+    const first = fired.map((x) => x.at);
+    assert.ok(first.length >= 3, `${lesson.slug}: its first step's beats fire`);
+    // Back to the first beat, one in the middle, and the one before last.
+    for (const k of new Set([0, Math.floor(first.length / 2), first.length - 2])) {
+      const back = fired[k];
+      sims = rebuild(specs, opening, inputs.slice(0, back.keep), back.t);
+      inputs.length = back.keep;
+      r.restore(back.snap, sims[0]);
+      fired.length = k + 1;
+      assert.equal(r.current?.beat.id, back.at.split("@")[0], `${lesson.slug}: the runner stands on the beat gone back to`);
+      react();
+      play();
+      // The same beats at the same moments: a question already answered is not asked again, but its moment still
+      // takes the one grid step it took, so the run after it is the same run.
+      assert.deepEqual(fired.map((x) => x.at), first, `${lesson.code} ${lesson.slug}: back to beat ${k + 1} of ${first.length}`);
+    }
   }
 });

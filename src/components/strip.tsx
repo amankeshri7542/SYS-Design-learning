@@ -39,6 +39,7 @@ export function BeatStrip({
   clock,
   beat,
   announce,
+  onReplay,
 }: {
   lead?: ReactNode;
   sim: Sim;
@@ -46,6 +47,8 @@ export function BeatStrip({
   beat?: BeatView | null;
   /** A beat that just fired, in plain words, for screen readers (each one once). */
   announce?: string;
+  /** Go back to an earlier beat (by its place in the step): the pips behind the current one become buttons. */
+  onReplay?: (index: number) => void;
 }) {
   const scripted = beat === undefined;
   const fresh = scripted ? freshNote(sim) : null;
@@ -63,10 +66,15 @@ export function BeatStrip({
         )}
       </p>
       {beat && beat.total > 1 && (
-        <span className="beat-pips" role="img" aria-label={`${beat.n} of ${beat.total}`}>
-          {Array.from({ length: beat.total }, (_, i) => (
-            <i key={i} className={i + 1 === beat.n ? "on" : i + 1 < beat.n ? "past" : undefined} />
-          ))}
+        // A row of beats: where the step has got to, and (where they can be pressed) a way back to any earlier one.
+        <span className="beat-pips" role={onReplay ? "group" : "img"} aria-label={`${onReplay ? "Beat " : ""}${beat.n} of ${beat.total}`}>
+          {Array.from({ length: beat.total }, (_, i) =>
+            onReplay && i + 1 < beat.n ? (
+              <button key={i} type="button" className="past" onClick={() => onReplay(i)} aria-label={`Go back to beat ${i + 1}`} title="Play from here again" />
+            ) : (
+              <i key={i} className={i + 1 === beat.n ? "on" : i + 1 < beat.n ? "past" : undefined} />
+            ),
+          )}
         </span>
       )}
       {/* Only something new is announced: not the latest beat or event shown again after a step switch. */}

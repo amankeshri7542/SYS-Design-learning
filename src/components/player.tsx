@@ -83,7 +83,8 @@ export function LessonPlayer({ lesson, nav }: { lesson: Lesson; nav: PageNav }) 
   // The same fault (matched by id) hits every step's world, so the comparison stays fair.
   const runFault = (id: string, on: boolean) => {
     record("fault", { id, on });
-    figs.forEach((f, j) => f.actions?.find((x) => x.id === id)?.run(live.sims[j], on));
+    // Through the worlds' own log of inputs, so going back in time can fire it again at its moment.
+    live.act((sims) => figs.forEach((f, j) => f.actions?.find((x) => x.id === id)?.run(sims[j], on)));
     live.refresh();
   };
   const b = beats.bind(live, { run: runFault, isOn });
@@ -100,13 +101,31 @@ export function LessonPlayer({ lesson, nav }: { lesson: Lesson; nav: PageNav }) 
     if (b.next() === "step") go(step + 1);
   };
   const flight = follow.view();
+  /** The speed the scene had before a request was followed, to give back when the following ends. */
+  const followed = useRef<number | null>(null);
+  const unfollow = () => {
+    follow.stop();
+    if (followed.current !== null) live.setSpeed(followed.current);
+    followed.current = null;
+    live.refresh();
+  };
+  // Its request answered and its strip gone, the following is over: the button lets go by itself.
+  const over = follow.active && follow.over;
+  useEffect(() => {
+    if (over) unfollow();
+  });
   const toggleFollow = () => {
-    if (follow.active) return follow.stop(), live.refresh();
+    if (follow.active) return unfollow();
     const client = fig.trace?.client ?? sim.list.find((n) => n.spec.client)?.spec.id;
     if (!client) return;
     const ready = follow.begin(sim, client);
     record("trace");
     follow.holdResult(live.reduced);
+    // One request is easier to follow at half speed: the scene slows while it is followed, and picks up after.
+    if (!live.reduced && live.speed > 0.5) {
+      followed.current = live.speed;
+      live.setSpeed(0.5);
+    }
     // Reduced motion: run on to the end of the request's life and show it whole, on one still frame (once the tracker
     // has loaded, the first time).
     if (live.reduced) ready.then(() => follow.active && (live.advance(() => follow.look(sim), 20000), live.refresh()));
@@ -209,6 +228,7 @@ export function LessonPlayer({ lesson, nav }: { lesson: Lesson; nav: PageNav }) 
             beat={narrated ? (step < last ? b.beat : null) : undefined}
             announce={b.announce}
             clock={<Clock live={live} />}
+            onReplay={touch ? undefined : b.replay}
           />
         }
         stage={
@@ -229,7 +249,7 @@ export function LessonPlayer({ lesson, nav }: { lesson: Lesson; nav: PageNav }) 
         flight={
           flight && (
             <Suspense fallback={null}>
-              <FlightStrip v={flight} onClose={() => (follow.stop(), live.refresh())} />
+              <FlightStrip v={flight} onClose={unfollow} />
             </Suspense>
           )
         }
@@ -350,6 +370,12 @@ export function LessonPlayer({ lesson, nav }: { lesson: Lesson; nav: PageNav }) 
               <FollowIcon />
               <span className="when-wide">Follow one</span>
             </button>
+            {b.again && !touch && (
+              <button type="button" className="btn btn-again" onClick={b.again} title="Watch the break again, at half speed">
+                <AgainIcon />
+                <span>Again, slower</span>
+              </button>
+            )}
             <span className="dock-fill" />
             <span className="dock-progress" aria-hidden="true">
               {[...figs, null].map((_, i) => (
@@ -417,6 +443,13 @@ function Before({ from, chapter }: { from?: PageNav["before"]; chapter?: PageNav
     </div>
   );
 }
+
+/** Back round to an earlier moment. */
+const AgainIcon = () => (
+  <svg viewBox="0 0 16 16" aria-hidden="true" className="stroke">
+    <path d="M3 8a5 5 0 1 0 1.6-3.7M3 2.6v2.6h2.6" />
+  </svg>
+);
 
 /** What Next does now: let a paused beat go, cause the break, skip the guess, bring on a beat, or go to the next step. */
 function NextLabel({ b, breakLabel, next }: { b: ReturnType<ReturnType<typeof useBeats>["bind"]>; breakLabel?: string; next: string }) {

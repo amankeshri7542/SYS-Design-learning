@@ -100,7 +100,7 @@ test("each beat is announced once, and not again on a step switch", async ({ pag
   expect(new Set(said).size, `announced: ${said.join(" | ")}`).toBe(said.length);
 });
 
-test("the keys: ] brings on a beat, [ shows the last one again, f follows a request, 2 goes to step 2", async ({ page }) => {
+test("the keys: ] brings on a beat, [ goes back one, f follows a request, 2 goes to step 2", async ({ page }) => {
   await page.goto("/learn/caching");
   await page.locator(".step-title").click();
   // Paused, the build lines move only when the keys move them (playing, they also come on by themselves).
@@ -143,6 +143,67 @@ test("following one request shows its life in the flight strip, ending in its to
     )
     .toMatch(/ms in all/);
   await expect(flight.locator(".hop-work")).toHaveCount(1);
+  // Its request answered and its strip gone, the following lets go by itself, and the scene has its speed back.
+  await expect(page.locator(".dock .btn-follow")).toHaveAttribute("aria-pressed", "false", { timeout: 15000 });
+  await expect(page.locator(".dock .speed-cycle")).toHaveText("1×");
+});
+
+test("one request is followed at half speed", async ({ page }) => {
+  await page.goto("/learn/caching");
+  await expect(page.locator(".dock .speed-cycle")).toHaveText("1×");
+  await page.getByRole("button", { name: "Follow one request" }).click();
+  await expect(page.locator(".dock .speed-cycle")).toHaveText("0.5×");
+  // Letting go by hand gives the speed back too.
+  await page.getByRole("button", { name: "Follow one request" }).click();
+  await expect(page.locator(".dock .speed-cycle")).toHaveText("1×");
+});
+
+test("going back: an earlier pip takes the scene itself back to that beat, and it plays on from there", async ({ page, isMobile }) => {
+  test.skip(isMobile, "pips are too small to press on a phone");
+  await page.goto("/learn/caching");
+  // Bring on a few beats, then note where the scene has got to.
+  await nextUntil(page, async () => (await page.locator(".theatre .beat-pips button").count()) >= 3);
+  const text = await beatText(page);
+  const reached = await simTime(page);
+  const pips = page.locator(".theatre .beat-pips button");
+  const before = await pips.count();
+  await pips.first().click();
+  // The clock has gone back, the first beat is the one on show, and nothing is behind it to go back to.
+  await expect.poll(() => simTime(page)).toBeLessThan(reached);
+  await expect(pips).toHaveCount(0);
+  await expect(page.locator(".theatre .beat-pips i.on")).toHaveCount(1);
+  expect(await beatText(page)).not.toBe(text);
+  // And it comes forward again, by Next, through the same beats.
+  await nextUntil(page, async () => (await pips.count()) >= before);
+  await expect.poll(() => beatText(page)).toBe(text);
+});
+
+test("after a break, Again, slower replays it at half speed, then the scene has its speed back", async ({ page, isMobile }) => {
+  test.skip(isMobile, "the dock has no room for it on a phone");
+  await page.goto("/learn/health-checks");
+  const again = page.locator(".dock .btn-again");
+  await expect(again).toHaveCount(0);
+  await nextUntil(page, async () => ((await next(page).textContent()) ?? "").includes("Crash server 2"));
+  await next(page).click();
+  await expect(page.locator(".theatre .node.down")).toHaveCount(1);
+  // Something has come of the break: it can be watched again.
+  await nextUntil(page, async () => (await again.count()) === 1);
+  const reached = await simTime(page);
+  await again.click();
+  await expect(page.locator(".dock .speed-cycle")).toHaveText("0.5×");
+  // Back before the crash, which is fired again by itself.
+  expect(await simTime(page)).toBeLessThan(reached);
+  await expect(page.locator(".theatre .node.down")).toHaveCount(1, { timeout: 8000 });
+  // Read on until the scene is where it had got to: its speed comes back.
+  await expect
+    .poll(
+      async () => {
+        if ((await next(page).textContent())?.includes("Continue")) await next(page).click();
+        return page.locator(".dock .speed-cycle").textContent();
+      },
+      { timeout: 30000, intervals: [500] },
+    )
+    .toBe("1×");
 });
 
 test("a glossary term opens its definition, and Show me points the stage at it", async ({ page, isMobile }) => {

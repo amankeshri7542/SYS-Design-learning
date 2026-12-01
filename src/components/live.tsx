@@ -6,6 +6,7 @@ import { betterIs, changeSize, formatChange, formatClock, formatDiff, formatMetr
 import { stepGrid } from "@/lib/lessons/beats";
 import { HOLD, TAU } from "@/lib/motion";
 import { record } from "@/lib/record";
+import { open, rebuild, type Input } from "@/lib/sim/replay";
 import type { SceneSpec } from "@/lib/sim/types";
 import { useMode, useReducedMotion, useVisible } from "./hooks";
 import type { DrawFn } from "./stage";
@@ -51,13 +52,18 @@ export function useLiveSims(
   const warm = opts.warm ?? specs[0]?.warmMs ?? 0;
 
   const sims = useRef<{ list: Sim[]; epoch: number } | null>(null);
+  /** Everything done to these worlds from outside, with its moment: what going back in time runs again (`sim/replay.ts`). */
+  const inputs = useRef<Input[]>([]);
   if (!sims.current || sims.current.epoch !== epoch || sims.current.list.length !== specs.length) {
-    const list = specs.map((s) => new Sim(s));
-    if (opts.hold) for (const s of list) s.hold();
-    if (warm) for (const s of list) s.step(warm);
-    sims.current = { list, epoch };
+    sims.current = { list: open(specs, { hold: !!opts.hold, warm }), epoch };
+    inputs.current = [];
   }
   const list = sims.current.list;
+  /** Do something to every world, and remember it: the traffic let go, a fault fired. */
+  const act = (run: Input["run"]) => {
+    run(list);
+    inputs.current.push({ t: list[0].t, run });
+  };
 
   const applied = useRef(specs);
   useEffect(() => {
@@ -80,15 +86,14 @@ export function useLiveSims(
     if (reduced) {
       // A still frame is a settled scene: nothing is held back from it.
       const still = specs[0]?.stillMs ?? STILL;
-      for (const s of list) {
-        s.start();
-        s.step(still);
-      }
+      act((ss) => ss.forEach((s) => s.start()));
+      for (const s of list) s.step(still);
       setTick((t) => t + 1);
     } else setPlaying(true);
   }, [visible, reduced, list]);
 
   const drawRef = useRef<DrawFn | null>(null);
+  const slow = useRef<{ until: number; speed: number } | null>(null);
   const loop = useRef({ playing, speed, stepUntil: 0, list, onFrame: opts.onFrame, onGrid: opts.onGrid });
   loop.current = { ...loop.current, playing, speed, list, onFrame: opts.onFrame, onGrid: opts.onGrid };
   const timeScale = specs[0]?.timeScale ?? 0.1;
@@ -114,6 +119,11 @@ export function useLiveSims(
           setTick((t) => t + 1);
         }
         L.onFrame?.(L.list, dt * L.speed);
+        // A slower second look ends where the first look had got to: the scene picks its speed up again.
+        if (slow.current && L.list[0].t >= slow.current.until) {
+          setSpeed(slow.current.speed);
+          slow.current = null;
+        }
       }
       drawRef.current?.(dt);
       if (running && now - lastTick > 90) {
@@ -172,8 +182,21 @@ export function useLiveSims(
     return held;
   };
   /** Let every world's clients send, from now (both worlds together, so the comparison stays fair). */
-  const start = () => {
-    for (const s of list) s.start();
+  const start = () => act((ss) => ss.forEach((s) => s.start()));
+  /**
+   * Go back: the worlds as they stood at `t`, when only the first `keep` inputs had happened. They are built again and
+   * run to that moment (with the scenes as they are set now), in the same list, so whoever holds it sees them change.
+   */
+  const rewindTo = (t: number, keep: number) => {
+    inputs.current.length = Math.min(inputs.current.length, keep);
+    list.splice(0, list.length, ...rebuild(specs, { hold: !!opts.hold, warm }, inputs.current, t));
+    setTick((x) => x + 1);
+  };
+  /** Play at half speed until the worlds reach `until` (where they had got to), then at the speed they had. */
+  const replaySlow = (until: number) => {
+    slow.current = { until, speed: slow.current?.speed ?? loop.current.speed };
+    setSpeed(0.5);
+    if (!reduced) setPlaying(true);
   };
 
   return {
@@ -193,6 +216,10 @@ export function useLiveSims(
     play,
     advance,
     start,
+    act,
+    inputs,
+    rewindTo,
+    replaySlow,
     rootRef,
     drawRef,
     clock: formatClock(timeScale, speed),

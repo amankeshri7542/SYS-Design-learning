@@ -17,7 +17,8 @@ export type RecordKind =
   | "recap"
   | "next"
   | "feel"
-  | "stage";
+  | "stage"
+  | "rewind";
 
 export interface RecordEvent {
   /** Seconds since 1970. */

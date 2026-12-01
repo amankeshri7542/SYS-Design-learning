@@ -134,6 +134,25 @@ export interface Fired {
   text: string;
 }
 
+/**
+ * A runner as it stood at one moment, as plain data: what `BeatRunner.restore` needs to stand there again in a world
+ * that has been rebuilt (`sim/replay.ts`). Events it had used are kept by what identifies them, not by reference: the
+ * rebuilt world has its own copies.
+ */
+export interface RunnerSnap {
+  fired: number;
+  waiting: "beat" | "ask" | null;
+  entry: number | null;
+  origin: number | null;
+  lastT: number;
+  readAt: number;
+  holdSince: number | null;
+  answered: boolean;
+  reached: boolean;
+  lastEvent: { t: number; kind: string; node: string; nth: number } | null;
+  usedNotes: { t: number; text: string }[];
+}
+
 export interface RunnerOptions {
   /** The scene's simulated ms per real ms at 1×. */
   timeScale: number;
@@ -176,6 +195,11 @@ export class BeatRunner {
   private usedNotes = new Set<unknown>();
   private holdSince: number | null = null;
   private answered = false;
+  /**
+   * The question's moment has come: it was asked there, or (going back over a question already answered) passed in the
+   * one grid step asking takes, so a replayed run keeps the first run's timing.
+   */
+  private reached = false;
 
   constructor(
     beats: Beat[],
@@ -226,13 +250,58 @@ export class BeatRunner {
       this.origin = sim.t;
       this.opts.onStart?.();
     }
-    if ((beat?.id ?? "end") === this.opts.askBefore && !this.answered) {
-      if (settled) this.waiting = "ask";
+    if ((beat?.id ?? "end") === this.opts.askBefore && !this.reached) {
+      if (settled) {
+        this.reached = true;
+        if (!this.answered) this.waiting = "ask";
+      }
       return null;
     }
     if (!beat) return null;
     if (!settled || !this.ready(beat, sim, worlds)) return null;
     return this.fire(beat, sim);
+  }
+
+  /** Where the runner stands now, for `restore`. `sim` is the world it has been reading. */
+  snapshot(sim: Sim): RunnerSnap {
+    const e = this.lastEvent as { t: number; kind: string; node: string } | null;
+    const alike = (f: { t: number; kind: string; node: string }) => !!e && f.t === e.t && f.kind === e.kind && f.node === e.node;
+    return {
+      fired: this.fired.length,
+      waiting: this.waiting,
+      entry: this.entry,
+      origin: this.origin,
+      lastT: this.lastT,
+      readAt: this.readAt,
+      holdSince: this.holdSince,
+      answered: this.answered,
+      reached: this.reached,
+      lastEvent: e ? { t: e.t, kind: e.kind, node: e.node, nth: sim.fx.filter(alike).indexOf(e as (typeof sim.fx)[number]) } : null,
+      usedNotes: [...this.usedNotes].map((n) => ({ t: (n as { t: number }).t, text: (n as { text: string }).text })),
+    };
+  }
+
+  /**
+   * Stand where a snapshot was taken, in a world rebuilt to that moment: the beats after it are forgotten, and will
+   * fire again as the world replays. A question already answered stays answered.
+   */
+  restore(snap: RunnerSnap, sim: Sim) {
+    this.fired.length = Math.min(this.fired.length, snap.fired);
+    this.answered = this.answered || snap.answered;
+    this.waiting = snap.waiting === "ask" && this.answered ? null : snap.waiting;
+    this.entry = snap.entry;
+    this.origin = snap.origin;
+    this.lastT = snap.lastT;
+    this.readAt = snap.readAt;
+    this.holdSince = snap.holdSince;
+    this.reached = snap.reached;
+    const e = snap.lastEvent;
+    this.lastEvent = e ? (sim.fx.filter((f) => f.t === e.t && f.kind === e.kind && f.node === e.node)[Math.max(0, e.nth)] ?? null) : null;
+    this.usedNotes = new Set();
+    for (const u of snap.usedNotes) {
+      const n = sim.notes.find((x) => x.t === u.t && x.text === u.text && !this.usedNotes.has(x));
+      if (n) this.usedNotes.add(n);
+    }
   }
 
   /** The learner moved on from a paused beat: they have read it, so the next may follow at once. */

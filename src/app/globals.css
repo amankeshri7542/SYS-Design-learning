@@ -2910,6 +2910,32 @@ main:has(> .site-head) {
   box-shadow: inset 0 0 0 3px var(--ink-2);
 }
 
+/* A beat behind the current one is a way back to it: the same pip, with room around it to press. */
+.beat-pips button {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 28px;
+  margin: 0 -5px;
+  padding: 0;
+  border-radius: var(--r-chip);
+}
+
+.beat-pips button::before {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--r-round);
+  box-shadow: inset 0 0 0 3px var(--ink-2);
+  content: "";
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.beat-pips button:hover::before,
+.beat-pips button:focus-visible::before {
+  box-shadow: inset 0 0 0 3px var(--accent);
+  transform: scale(1.6);
+}
+
 .beat-pips i.on {
   box-shadow: inset 0 0 0 3px var(--ink);
   transform: scale(1.35);

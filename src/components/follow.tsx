@@ -38,6 +38,10 @@ export function useFollow() {
     get active() {
       return t.current.after !== null;
     },
+    /** The followed request has finished and its strip has had its moment on screen: nothing is left to follow. */
+    get over() {
+      return !!track && t.current.after !== null && !!t.current.end && track.view(t.current, reducedHold.current) === null;
+    },
     get sim() {
       return t.current.sim;
     },
