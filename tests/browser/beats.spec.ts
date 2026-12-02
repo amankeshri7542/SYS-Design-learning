@@ -264,6 +264,32 @@ test("try it: a step ends on a target, and the engine says when the knobs have m
   await expect(page.locator(".recap-tally")).toContainText("You met the target.");
 });
 
+test("try it through a fault: a run that misses says so, and the right setting comes through", async ({ page, isMobile }) => {
+  test.setTimeout(120_000);
+  await page.goto("/learn/push-vs-poll");
+  await nextUntil(page, async () => (await beatText(page)).startsWith("Try it:"), 50);
+  const strip = page.locator(".theatre .beat");
+  const crash = page.locator(".faults").getByRole("button", { name: "Crash the push server" });
+  // The target points at both things to use: the knob and the fault.
+  await expect(crash).toHaveClass(/spot/);
+  await expect(page.locator(".knob.spot")).toHaveCount(1);
+  // As the scene is set, every user reconnects at once: the run misses, and the strip says so.
+  await crash.scrollIntoViewIfNeeded();
+  await crash.click();
+  await expect(strip.locator(".beat-text")).toContainText("Not yet. Try it:", { timeout: 40_000 });
+  await expect(strip).not.toHaveClass(/met/);
+  if (!isMobile) {
+    // One line on a wide strip: the words are not cut short.
+    const cut = await strip.locator(".beat-text > span").evaluate((e) => e.scrollWidth - e.clientWidth);
+    expect(cut).toBeLessThanOrEqual(1);
+  }
+  // Spread out over two seconds, they come back a few at a time.
+  await page.locator("#push-vs-poll-1-wait").fill("2000");
+  await crash.click();
+  await expect(strip).toHaveClass(/met/, { timeout: 40_000 });
+  await expect(strip.locator(".beat-text")).toContainText("Target met:");
+});
+
 test("a lesson says who it is pitched at", async ({ page, isMobile }) => {
   await page.goto("/learn/caching");
   // The bar marks the level under the lesson's code; the panel says it in words where its chapter line shows.

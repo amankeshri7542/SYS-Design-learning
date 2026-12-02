@@ -98,7 +98,8 @@ export function walk(lesson: Lesson, { capMs = 20000, quick = false }: { capMs?:
 /**
  * Try a lesson's target headlessly: walk the lesson as a learner would, set the knobs of the target's step to `values`
  * (as dragging them does: each world is reconfigured where it stands), and watch for up to `ms` of simulated time.
- * `met` is whether the judge (`tryJudge`, the player's own) saw it met. Null when the lesson has no target.
+ * `met` is whether the judge (`tryJudge`, the player's own) saw it met. A target that runs through a fault has its
+ * fault pressed once the knobs are set (`throughFault`). Null when the lesson has no target.
  */
 export function tryOut(lesson: Lesson, values: Values = {}, ms = 4000): { step: number; met: boolean; at: number | null; said: string | null } | null {
   const figs = lesson.figures;
@@ -112,14 +113,45 @@ export function tryOut(lesson: Lesson, values: Values = {}, ms = 4000): { step: 
   const all = figs.map((f, j) => ({ ...defaultsOf(f), ...(j === i ? values : {}) }));
   if (Object.keys(values).length) buildSteps(figs, all).forEach((spec, j) => sims[j].reconfigure(spec));
   let at: number | null = null;
-  stepGrid(sims, ms, (ss) => {
-    if (!judge(ss[i], all[i])) return false;
-    at = ss[i].t;
-    return true;
-  });
+  if (target.through)
+    throughFault(lesson, sims, target.through, (ss, on) => {
+      if (judge(ss[i], all[i], on) !== true) return false;
+      at = ss[i].t;
+      return true;
+    });
+  else
+    stepGrid(sims, ms, (ss) => {
+      if (judge(ss[i], all[i]) !== true) return false;
+      at = ss[i].t;
+      return true;
+    });
   // What the strip says then, with its numbers read at that moment.
   const said = at === null ? null : fillIn(target.met, { sims, tones: figs.map((f) => f.tone), metrics: figs.flatMap((f) => f.metrics), current: i });
   return { step: i, met: at !== null, at, said };
+}
+
+/**
+ * Stage a step's fault as a learner would press it, in every world at once: make sure it is off and the scene has
+ * recovered, press it, and let it end (a fault that doesn't end by itself is undone after `lastMs`). `each` is called
+ * at every grid point, with whether the fault is on and whether it has been pressed yet; returning true stops there.
+ * It runs on for `tailMs` after the fault ends: a reading lags what moved it.
+ */
+export function throughFault(lesson: Lesson, sims: Sim[], id: string, each: (sims: Sim[], on: boolean, pressed: boolean) => boolean | void, lastMs = 4000, tailMs = 1000) {
+  const figs = lesson.figures;
+  const press = (on: boolean) => figs.forEach((g, j) => g.actions?.find((a) => a.id === id)?.run(sims[j], on));
+  const isOn = () => figs.some((g, j) => g.actions?.find((a) => a.id === id)?.isOn(sims[j]));
+  if (isOn()) press(false);
+  if (stepGrid(sims, 1200, (ss) => each(ss, isOn(), false) === true)) return;
+  press(true);
+  const began = sims[0].t;
+  let ended: number | null = null;
+  stepGrid(sims, 9000, (ss) => {
+    const on = isOn();
+    if (on && ss[0].t - began >= lastMs) press(false);
+    if (on) ended = null;
+    else ended ??= ss[0].t;
+    return each(ss, on, true) === true || (ended !== null && ss[0].t - ended >= tailMs);
+  });
 }
 
 // ------------------------------------------------------------------------------------------------ the claim

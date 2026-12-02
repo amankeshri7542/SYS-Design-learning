@@ -73,6 +73,9 @@ export interface FigureDef {
  * a journey's target: every reading in `goal` must hold, with the knobs `within` their limit, for `TRY_HOLD` of
  * simulated time, once the knobs have been still for `TRY_SETTLE` (a reading lags the knob that moved it). It is not
  * met as the scene is first set, `solution` meets it and `miss` does not (the tests check all three).
+ *
+ * With `through`, the target is to come through a fault: the learner sets the knobs and presses the step's fault, and
+ * the readings must hold at every moment from the press until `TRY_SETTLE` after the fault has ended.
  */
 export interface TryIt {
   /** What to reach, after "Try it:": 14 words at most, naming the knob and the numbers. */
@@ -83,7 +86,9 @@ export interface TryIt {
   goal: { metric: MetricSpec; is: "<" | ">"; value: number }[];
   /** The knob settings it counts within ("10 items or fewer"). */
   within?: (v: Values) => boolean;
-  /** Said once it holds, with numbers read at that moment (`{p95}`). */
+  /** The fault to come through, by action id (one of the step's): the strip points at its button too. */
+  through?: string;
+  /** Said once it holds, with numbers read at that moment (`{p95}`). Through a fault, it says what stayed true. */
   met: string;
   /** Knob settings that meet it, and settings a learner might try that do not. */
   solution: Values;
@@ -94,6 +99,8 @@ export interface TryIt {
 export const TRY_HOLD = 400;
 /** How long the knobs must have been still before the readings count: longer than a reading's window. */
 export const TRY_SETTLE = 800;
+/** The least a fault must last to count as come through: a press undone at once proves nothing. */
+export const TRY_FAULT = 200;
 /** The id of the beat that sets a step's target. */
 export const TRY = "try";
 
@@ -107,10 +114,13 @@ export function tryHolds(t: TryIt, sim: Sim, v: Values): boolean {
 }
 
 /**
- * A target's judge: call it at each grid point once the target is set, with the world and the knobs as they are. True
- * once the readings have held for `TRY_HOLD` with the knobs still for `TRY_SETTLE` before that.
+ * A target's judge: call it at each grid point once the target is set, with the world and the knobs as they are (and,
+ * for a target that runs through a fault, whether the fault is on). True once the readings have held for `TRY_HOLD`
+ * with the knobs still for `TRY_SETTLE` before that; or, through a fault, at the end of a fault the readings held
+ * through ("missed" at the end of one they did not: the learner tried, and is told so).
  */
-export function tryJudge(t: TryIt): (sim: Sim, v: Values) => boolean {
+export function tryJudge(t: TryIt): (sim: Sim, v: Values, on?: boolean) => boolean | "missed" {
+  if (t.through) return throughJudge(t);
   let key: string | null = null;
   let moved = 0;
   let since: number | null = null;
@@ -126,6 +136,48 @@ export function tryJudge(t: TryIt): (sim: Sim, v: Values) => boolean {
     }
     since ??= sim.t;
     return sim.t - since >= TRY_HOLD;
+  };
+}
+
+/**
+ * The judge of a target that runs through a fault. It waits for the fault to be pressed while it watches (one already
+ * on when the target is set does not count), then needs every reading to hold from that moment until `TRY_SETTLE`
+ * after the fault has ended, with the knobs within their limit and untouched throughout.
+ */
+function throughJudge(t: TryIt): (sim: Sim, v: Values, on?: boolean) => boolean | "missed" {
+  let key: string | null = null;
+  let phase: "new" | "idle" | "spoiled" | "on" | "tail" = "new";
+  let ok = true;
+  let began = 0;
+  let ended = 0;
+  return (sim, v, on = false) => {
+    const k = JSON.stringify(v);
+    const moved = k !== key;
+    key = k;
+    if (phase === "new") phase = on ? "spoiled" : "idle";
+    if (phase === "spoiled") {
+      if (!on) phase = "idle";
+      return false;
+    }
+    if (phase === "idle") {
+      if (!on) return false;
+      phase = "on";
+      ok = true;
+      began = sim.t;
+    } else if (moved) {
+      // A knob moved while the fault ran: this run of it proves nothing.
+      phase = on ? "spoiled" : "idle";
+      return false;
+    }
+    ok &&= tryHolds(t, sim, v);
+    if (phase === "on" && !on) {
+      phase = "tail";
+      ended = sim.t;
+    } else if (phase === "tail" && on) phase = "on";
+    if (phase !== "tail" || sim.t - ended < TRY_SETTLE) return false;
+    phase = "idle";
+    if (ended - began < TRY_FAULT) return false;
+    return ok || "missed";
   };
 }
 
@@ -268,7 +320,7 @@ export function holdsTraffic(figures: FigureDef[]): boolean {
  * out (each part's card still says what it is). A step with a target ends on the beat that sets it.
  */
 export function beatsOf(f: FigureDef, quick = false): Beat[] {
-  const target: Beat[] = f.tryIt ? [{ id: TRY, when: { wait: 0 }, text: `Try it: ${f.tryIt.text}`, focus: { knob: f.tryIt.knob } }] : [];
+  const target: Beat[] = f.tryIt ? [{ id: TRY, when: { wait: 0 }, text: `Try it: ${f.tryIt.text}`, focus: { knob: f.tryIt.knob, action: f.tryIt.through } }] : [];
   return sequenceOf(quick ? [] : f.parts, [...(f.beats ?? []), ...(f.invite ?? []), ...target]);
 }
 

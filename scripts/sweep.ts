@@ -2,14 +2,18 @@
 // range over four seconds of simulated time. For choosing a "Try it" target (`FigureDef.tryIt`): one the scene as first
 // set (marked *) misses and another setting clearly meets.
 //
-//   npm run sweep -- <slug> [step] [metric label…]     step: 0-based, default the last step with knobs
+//   npm run sweep -- <slug> [step] [metric label…]     step: 0-based ("-" or nothing: the last step with knobs)
+//   npm run sweep -- <slug> - --fault[=<action id>]    each setting through the step's fault, pressed as a learner would:
+//                                                      the worst each metric got from the press until it had recovered
 import { lessonOf } from "../src/lib/lessons/all";
 import { stepGrid } from "../src/lib/lessons/beats";
 import { buildSteps, defaultsOf, isChoice, type Values } from "../src/lib/lessons/types";
-import { walk } from "../src/lib/lessons/walk";
+import { throughFault, walk } from "../src/lib/lessons/walk";
 import { formatMetric, measure } from "../src/lib/sim/metrics";
 
-const [slug, stepArg, ...only] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const faultArg = args.find((a) => a.startsWith("--fault"));
+const [slug, stepArg, ...only] = args.filter((a) => !a.startsWith("--"));
 const lesson = lessonOf(slug)!;
 const figs = lesson.figures;
 let i = stepArg && stepArg !== "-" ? Number(stepArg) : figs.map((f) => !!f.knobs?.length).lastIndexOf(true);
@@ -29,18 +33,29 @@ const rec = (j: number, v: Values) => {
 };
 rec(0, {});
 const metrics = figs.flatMap((g) => g.metrics).filter((m, j, a) => a.findIndex((x) => x.label === m.label) === j).filter((m) => !only.length || only.includes(m.label));
+const fault = faultArg ? (faultArg.split("=")[1] ?? f.break?.action ?? f.actions?.[0]?.id) : undefined;
+if (faultArg) console.log(fault ? `  through the fault “${fault}”` : "  this step has no fault");
 for (const v of combos) {
   const { sims } = walk(lesson);
   const all = figs.map((g, j) => ({ ...defaultsOf(g), ...(j === i ? v : {}) }));
   const isDefault = Object.entries(v).every(([k, x]) => defaultsOf(f)[k] === x);
   if (!isDefault) buildSteps(figs, all).forEach((spec, j) => sims[j].reconfigure(spec));
   const seen: number[][] = metrics.map(() => []);
+  const note = (ss: typeof sims) => metrics.forEach((m, j) => { const x = measure(ss[i], m); if (x !== null) seen[j].push(x); });
   let n = 0;
-  stepGrid(sims, 4000, (ss) => {
-    if (++n % 10 === 0 && n > 100) metrics.forEach((m, j) => { const x = measure(ss[i], m); if (x !== null) seen[j].push(x); });
-    return false;
-  });
+  let lasted = 0;
+  if (fault) {
+    let on0: number | null = null;
+    throughFault(lesson, sims, fault, (ss, on, pressed) => {
+      if (pressed) note(ss);
+      if (pressed && on) lasted = ss[0].t - (on0 ??= ss[0].t);
+    });
+  } else
+    stepGrid(sims, 4000, (ss) => {
+      if (++n % 10 === 0 && n > 100) note(ss);
+      return false;
+    });
   const q = (xs: number[], p: number) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(p * xs.length))];
-  const cell = (m: (typeof metrics)[number], xs: number[]) => (xs.length ? `${m.label}: ${formatMetric(m, q(xs, 0.5))} [${formatMetric(m, Math.min(...xs))}–${formatMetric(m, Math.max(...xs))}]` : `${m.label}: —`);
-  console.log(`  ${isDefault ? "*" : " "} ${JSON.stringify(v)}  ${metrics.map((m, j) => cell(m, seen[j])).join(" | ")}`);
+  const cell = (m: (typeof metrics)[number], xs: number[]) => (xs.length ? `${m.label}: ${fault ? "" : `${formatMetric(m, q(xs, 0.5))} `}[${formatMetric(m, Math.min(...xs))}–${formatMetric(m, Math.max(...xs))}]` : `${m.label}: —`);
+  console.log(`  ${isDefault ? "*" : " "} ${JSON.stringify(v)}${fault ? ` on ${Math.round(lasted)} ms` : ""}  ${metrics.map((m, j) => cell(m, seen[j])).join(" | ")}`);
 }

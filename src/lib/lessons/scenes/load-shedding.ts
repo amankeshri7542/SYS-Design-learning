@@ -92,6 +92,15 @@ const shedding: LessonScene = {
         { id: "slate", when: { wait: 0 }, text: "Slate squares are browsers told “busy” at once, not left to time out.", focus: { dots: "turned" } },
         { id: "longer", when: { wait: 600 }, text: "Drag Shed above to 40: the line, and every wait, grows long again.", focus: { knob: "shed" } },
       ],
+      tryIt: {
+        text: "shorten the line, then spike again: Browsing stays under 300 ms.",
+        knob: "shed",
+        through: "spike",
+        goal: [{ metric: browsing, is: "<", value: 300 }],
+        met: "Target met: browsing stayed under 300 ms through the spike. A shorter line says no sooner.",
+        solution: { shed: 2 },
+        miss: { shed: 12 },
+      },
       headline: {
         metric: "Checkout response time",
         sentence: "During the spike, checkout's slowest 1 in 20: {p95:checkout:problem} in one line, {p95:checkout:fix} with shedding.",

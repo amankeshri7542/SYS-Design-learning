@@ -373,6 +373,7 @@ for (const lesson of lessons.filter((l) => l.figures.some((f) => f.tryIt))) {
     const t = f.tryIt!;
     const knobs = new Map((f.knobs ?? []).map((k) => [k.id, k]));
     assert.ok(knobs.has(t.knob), `the target points at a knob of its step (${t.knob})`);
+    assert.ok(!t.through || f.actions?.some((a) => a.id === t.through), `the fault it runs through is one of its step's (${t.through})`);
     assert.ok(words(`Try it: ${t.text}`) <= 16, `“Try it: ${t.text}” is ${words(`Try it: ${t.text}`)} words (16 at most)`);
     assert.ok(/[.?]$/.test(t.text) && /^[a-z]/.test(t.text), "it reads on from “Try it:” and ends as a sentence");
     assert.ok(t.goal.length >= 1 && t.goal.length <= 2, "one or two readings to hold");
@@ -385,8 +386,8 @@ for (const lesson of lessons.filter((l) => l.figures.some((f) => f.tryIt))) {
       }
     }
     assert.ok(!t.within || t.within({ ...defaultsOf(f), ...t.solution }), "the solution is within the target's own limit");
-    // The engine's verdicts, after a learner's walk: not met as the lesson leaves the scene, met at the solution (and it
-    // says so in numbers), not met at the wrong turn.
+    // The engine's verdicts, after a learner's walk (with the fault pressed, for a target that runs through one): not
+    // met as the lesson leaves the scene, met at the solution (and it says so in numbers), not met at the wrong turn.
     assert.equal(tryOut(lesson)!.met, false, "as first set, the scene does not meet it");
     const solved = tryOut(lesson, t.solution)!;
     assert.equal(solved.met, true, `the solution ${JSON.stringify(t.solution)} meets it`);

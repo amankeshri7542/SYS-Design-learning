@@ -30,8 +30,10 @@ interface State {
   /** The claim's sentence, read at its beat. */
   claim: string | null;
   /** The target: its judge, from the moment it is set, and what was said once it was met. */
-  judge: ((sim: Sim, v: Values) => boolean) | null;
+  judge: ReturnType<typeof tryJudge> | null;
   met: string | null;
+  /** A fault was come through and a reading did not hold: said until the fault is pressed again. */
+  missed: boolean;
   /** When the question was asked (wall clock): the learning record notes how long the answer took. */
   askedAt?: number;
 }
@@ -63,7 +65,7 @@ export function useBeats(lesson: Lesson, step: number, quick = false) {
   const prediction = ask >= 0 ? figs[ask].predict! : null;
   const revealStep = prediction ? figs.findIndex((f) => beatsOf(f).some((b) => b.id === prediction.reveal.beat)) : -1;
   const ctx = useMemo(() => ({ tones: figs.map((f) => f.tone), metrics: figs.flatMap((f) => f.metrics) }), [figs]);
-  const state = useRef<State>({ sims: null, quick, runners: [], seq: 0, seqOf: new WeakMap(), snaps: new WeakMap(), marks: {}, raw: { before: null, after: null }, answer: undefined, line: null, claim: null, judge: null, met: null });
+  const state = useRef<State>({ sims: null, quick, runners: [], seq: 0, seqOf: new WeakMap(), snaps: new WeakMap(), marks: {}, raw: { before: null, after: null }, answer: undefined, line: null, claim: null, judge: null, met: null, missed: false });
   /** The knobs as they are set, a step each: a target counts only within its limit. */
   const valuesRef = useRef<Values[]>([]);
   /** How many inputs the worlds have been given so far (`live.inputs`): a beat's snapshot notes it. */
@@ -88,7 +90,7 @@ export function useBeats(lesson: Lesson, step: number, quick = false) {
     (sims: Sim[]) => {
       const s = state.current;
       if (s.sims !== sims || s.quick !== quick) {
-        Object.assign(s, { sims, quick, snaps: new WeakMap(), marks: {}, raw: { before: null, after: null }, answer: undefined, line: null, claim: null, judge: null, met: null });
+        Object.assign(s, { sims, quick, snaps: new WeakMap(), marks: {}, raw: { before: null, after: null }, answer: undefined, line: null, claim: null, judge: null, met: null, missed: false });
         s.runners = figs.map(
           (f, i) =>
             new BeatRunner(seqs[i], {
@@ -144,7 +146,11 @@ export function useBeats(lesson: Lesson, step: number, quick = false) {
       const goal = figs[i].tryIt;
       if (goal && !s.met && r.current?.beat.id === TRY) {
         s.judge ??= tryJudge(goal);
-        if (s.judge(sims[i], valuesRef.current[i] ?? {})) {
+        const on = !!goal.through && isOnRef.current(goal.through);
+        const verdict = s.judge(sims[i], valuesRef.current[i] ?? {}, on);
+        if (on) s.missed = false;
+        if (verdict === "missed") s.missed = true;
+        else if (verdict) {
           s.met = fillIn(goal.met, { sims, ...ctx, current: i });
           record("target", { at: i });
         }
@@ -176,11 +182,13 @@ export function useBeats(lesson: Lesson, step: number, quick = false) {
     const at = r ? r.fired.length - 1 : -1;
     const cur = r?.fired[at];
     const met = cur?.beat.id === TRY ? s.met : null;
+    // A fault come through with a reading out of line: the target stands, and says the last run did not do it.
+    const again = cur?.beat.id === TRY && !met && s.missed ? `Not yet. ${cur.text}` : null;
     const beat: BeatView | null =
       r && cur
         ? {
             id: cur.beat.id,
-            text: met ?? cur.text,
+            text: met ?? again ?? cur.text,
             met: !!met,
             focus: cur.beat.focus ?? null,
             n: cur.index + 1,
@@ -192,7 +200,7 @@ export function useBeats(lesson: Lesson, step: number, quick = false) {
         : null;
     const last = r?.current;
     // A target met is news too: it is said in the beat's place.
-    const fresh = last && (s.seqOf.get(last) ?? 0) > entered.current.seq ? plainText(met ?? last.text) : "";
+    const fresh = last && (s.seqOf.get(last) ?? 0) > entered.current.seq ? plainText(met ?? again ?? last.text) : "";
     const override = focusOverride && focusOverride.until > performance.now() ? focusOverride.focus : null;
 
     /** Move on: release a paused beat (firing the break's fault), skip the question, or bring on the next beat. */
@@ -242,7 +250,7 @@ export function useBeats(lesson: Lesson, step: number, quick = false) {
       live.rewindTo(f.t, was.keep);
       runners.forEach((x, j) => x.restore(was.runners[j], live.sims[j]));
       // Every earlier beat is before the target was set: it is open again.
-      Object.assign(s, { marks: { ...was.marks }, raw: { ...was.raw }, line: was.line, claim: was.claim, judge: null, met: null });
+      Object.assign(s, { marks: { ...was.marks }, raw: { ...was.raw }, line: was.line, claim: was.claim, judge: null, met: null, missed: false });
       record("rewind", { at: `${shown}:${f.beat.id}` });
       if (r.waiting === "beat" || !plays) live.pause();
       else live.play();

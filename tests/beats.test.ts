@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ALL_LESSONS, lessonOf } from "../src/lib/lessons/all";
 import { BeatRunner, GRID, fillIn, placeholdersIn, plainText, sequenceOf, stepGrid, termsIn, unresolved, wordCount, type Beat, type RunnerSnap } from "../src/lib/lessons/beats";
-import { TRY_HOLD, TRY_SETTLE, beatsOf, buildSteps, defaultsOf, holdsTraffic, tryJudge } from "../src/lib/lessons/types";
+import { TRY_FAULT, TRY_HOLD, TRY_SETTLE, beatsOf, buildSteps, defaultsOf, holdsTraffic, tryJudge } from "../src/lib/lessons/types";
 import { walk, warmOf } from "../src/lib/lessons/walk";
 import { open, rebuild, type Input } from "../src/lib/sim/replay";
 import { Sim } from "../src/lib/sim/engine";
@@ -209,7 +209,7 @@ test("a target is judged only once the knobs have been still, and only when its 
   const judge = tryJudge(target);
   const run = (ms: number, v: Record<string, number>) => {
     let met = false;
-    stepGrid([sim], ms, (ss) => (met = judge(ss[0], v)));
+    stepGrid([sim], ms, (ss) => (met = judge(ss[0], v) === true));
     return met;
   };
   assert.equal(run(2000, { k: 1 }), false, "outside the target's limit it is never met");
@@ -217,6 +217,39 @@ test("a target is judged only once the knobs have been still, and only when its 
   assert.equal(run(TRY_HOLD - 20, { k: 2 }), false, "settled, the readings have not held long enough yet");
   assert.equal(run(60, { k: 2 }), true, "then it is met");
   assert.equal(run(100, { k: 3 }), false, "another move starts the wait again");
+});
+
+test("a target through a fault: met when a fault pressed while it watches ends with every reading held, knobs untouched", () => {
+  const sim = new Sim(scene());
+  sim.step(1000);
+  const always = { metric: { id: "throughput" as const, label: "Answered" }, is: ">" as const, value: -1 };
+  const target = { text: "x.", knob: "k", through: "f", goal: [always], within: (v: Record<string, number>) => v.k >= 2, met: "", solution: {}, miss: {} };
+  const run = (judge: ReturnType<typeof tryJudge>, ms: number, v: Record<string, number>, on: boolean) => {
+    let met = false;
+    stepGrid([sim], ms, (ss) => (met = met || judge(ss[0], v, on) === true));
+    return met;
+  };
+  let judge = tryJudge(target);
+  assert.equal(run(judge, 300, { k: 2 }, true), false, "a fault already on when the target is set does not count");
+  assert.equal(run(judge, TRY_SETTLE + 100, { k: 2 }, false), false, "nor does its end");
+  assert.equal(run(judge, 300, { k: 2 }, true), false, "pressed again, it is being come through");
+  assert.equal(run(judge, TRY_SETTLE - 30, { k: 2 }, false), false, "it has ended, but a reading lags it");
+  assert.equal(run(judge, 60, { k: 2 }, false), true, "then it is met");
+  judge = tryJudge(target);
+  run(judge, 50, { k: 2 }, false);
+  run(judge, 300, { k: 2 }, true);
+  run(judge, 100, { k: 3 }, true);
+  assert.equal(run(judge, TRY_SETTLE + 100, { k: 3 }, false), false, "a knob moved while the fault ran: that run proves nothing");
+  judge = tryJudge(target);
+  run(judge, 50, { k: 1 }, false);
+  run(judge, 300, { k: 1 }, true);
+  let said: unknown = false;
+  stepGrid([sim], TRY_SETTLE + 100, (ss) => ((said = judge(ss[0], { k: 1 }, false)), said !== false));
+  assert.equal(said, "missed", "outside the target's limit it is not met, and the learner is told the run missed");
+  judge = tryJudge(target);
+  run(judge, 50, { k: 2 }, false);
+  run(judge, TRY_FAULT - 50, { k: 2 }, true);
+  assert.equal(run(judge, TRY_SETTLE + 100, { k: 2 }, false), false, "a press undone at once proves nothing");
 });
 
 test("numbers fill in from the named world and node; unknown ones are reported", () => {
