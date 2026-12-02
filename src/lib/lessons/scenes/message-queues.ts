@@ -74,6 +74,14 @@ const queues: LessonScene = {
         { id: "backlog", when: { wait: 0 }, text: "Workers drain it at their own pace. The waiting jobs are a [[backlog]].", focus: { nodes: ["q"] }, term: "backlog" },
         { id: "later", when: { wait: 0 }, text: "The cost: an email may take {jobWait:fix} to go out.", focus: { metric: "Email sent within" } },
       ],
+      tryIt: {
+        text: "get Email sent within under 700 ms with the fewest Workers you can.",
+        knob: "n",
+        goal: [{ metric: jobWait, is: "<", value: 700 }],
+        met: "Target met: emails go out within {jobWait:fix}, with {queue:q:fix} jobs waiting.",
+        solution: { n: 6 },
+        miss: { n: 3 },
+      },
       invite: [{ id: "invite", when: { wait: 0 }, text: "Drag Workers to 1: the backlog grows faster than it drains.", focus: { knob: "n" } }],
       headline: {
         metric: "Response time",
@@ -112,6 +120,11 @@ const queues: LessonScene = {
     catch: "The work now happens later, so failures need retries and a place to land. And the queue can grow without bound if the workers never catch up.",
     seen: "Amazon SQS, RabbitMQ, Sidekiq, Celery, and Kafka consumer groups.",
     rule: "Answer now; do the slow work later.",
+  },
+  deeper: {
+    numbers: "Sizing is arithmetic: workers × jobs per second each must exceed the average arrival rate, or the backlog grows without end. The queue only absorbs bursts. Watch the age of the oldest job, not the count.",
+    production: "A job stays in the queue until its worker confirms it, so a crash means it is handed out again. Workers must tolerate doing a job twice. Failures retry after a delay, then go to a dead-letter queue.",
+    leaves: "Workers here never crash and no job fails. Real queues deliver some jobs twice and, with several workers, out of order; and a user who was told “done” may look before the job has run.",
   },
 };
 

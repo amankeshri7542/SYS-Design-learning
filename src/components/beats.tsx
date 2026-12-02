@@ -1,21 +1,27 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { BeatRunner, fillIn, placeholdersIn, plainText, termsIn, type Beat, type Check, type Fired, type Focus, type Prediction } from "@/lib/lessons/beats";
-import { beatsOf, holdsTraffic, type Lesson } from "@/lib/lessons/types";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { BeatRunner, fillIn, placeholdersIn, plainText, termsIn, type Fired, type Focus, type Prediction , type RunnerSnap } from "@/lib/lessons/beats";
+import { TRY, beatsOf, holdsTraffic, tryJudge, type Lesson, type Values } from "@/lib/lessons/types";
 import type { Sim } from "@/lib/sim/engine";
-import type { Pt, Rect, Size } from "@/lib/sim/layout";
 import { formatMetric, measure } from "@/lib/sim/metrics";
 import { record } from "@/lib/record";
-import { freshNote, type Live } from "./live";
-import { Rich } from "./term";
+import type { Live } from "./live";
+import { Rich } from "./rich";
+import type { BeatView } from "./strip";
+
+export type { BeatView } from "./strip";
 
 interface State {
   sims: Sim[] | null;
+  /** The pace the runners were made for: a change of pace makes them afresh. */
+  quick: boolean;
   runners: BeatRunner[];
   /** Every beat fired, in order across the lesson's steps: how the live region knows a beat is new. */
   seq: number;
   seqOf: WeakMap<Fired, number>;
+  /** What each fired beat left behind, for going back to it: the inputs so far, every runner, and the prediction's notes. */
+  snaps: WeakMap<Fired, { keep: number; runners: RunnerSnap[]; marks: Record<string, string>; raw: { before: number | null; after: number | null }; line: string | null; claim: string | null }>;
   /** The prediction: its noted numbers, the answer (null when skipped), and the line its reveal adds. */
   marks: Record<string, string>;
   raw: { before: number | null; after: number | null };
@@ -23,23 +29,13 @@ interface State {
   line: string | null;
   /** The claim's sentence, read at its beat. */
   claim: string | null;
+  /** The target: its judge, from the moment it is set, and what was said once it was met. */
+  judge: ReturnType<typeof tryJudge> | null;
+  met: string | null;
+  /** A fault was come through and a reading did not hold: said until the fault is pressed again. */
+  missed: boolean;
   /** When the question was asked (wall clock): the learning record notes how long the answer took. */
   askedAt?: number;
-}
-
-/** What the strip and the callout show: the current beat. */
-export interface BeatView {
-  id: string;
-  text: string;
-  focus: Focus | null;
-  /** 1-based position in the step, and how many the step has. */
-  n: number;
-  total: number;
-  /** Paused on it: the learner moves on with Next. */
-  waiting: boolean;
-  part: boolean;
-  /** This beat starts following one request. */
-  follow: boolean;
 }
 
 export interface PredictView {
@@ -58,17 +54,27 @@ export interface PredictView {
 /**
  * A lesson's beats, one runner per step, fired on the simulation's grid (`onGrid`, given to `useLiveSims`). Only the
  * step on screen runs its beats; the other worlds keep running in lockstep. Restarting the scene starts them again.
+ * With `quick` (the quick pace) a step has no build lines, and only its break and the question hold the scene.
  */
-export function useBeats(lesson: Lesson, step: number) {
+export function useBeats(lesson: Lesson, step: number, quick = false) {
   const figs = lesson.figures;
   const recap = step >= figs.length;
   const shown = Math.min(step, figs.length - 1);
-  const seqs = useMemo(() => figs.map(beatsOf), [figs]);
+  const seqs = useMemo(() => figs.map((f) => beatsOf(f, quick)), [figs, quick]);
   const ask = figs.findIndex((f) => f.predict);
   const prediction = ask >= 0 ? figs[ask].predict! : null;
   const revealStep = prediction ? figs.findIndex((f) => beatsOf(f).some((b) => b.id === prediction.reveal.beat)) : -1;
   const ctx = useMemo(() => ({ tones: figs.map((f) => f.tone), metrics: figs.flatMap((f) => f.metrics) }), [figs]);
-  const state = useRef<State>({ sims: null, runners: [], seq: 0, seqOf: new WeakMap(), marks: {}, raw: { before: null, after: null }, answer: undefined, line: null, claim: null });
+  const state = useRef<State>({ sims: null, quick, runners: [], seq: 0, seqOf: new WeakMap(), snaps: new WeakMap(), marks: {}, raw: { before: null, after: null }, answer: undefined, line: null, claim: null, judge: null, met: null, missed: false });
+  /** The knobs as they are set, a step each: a target counts only within its limit. */
+  const valuesRef = useRef<Values[]>([]);
+  /** How many inputs the worlds have been given so far (`live.inputs`): a beat's snapshot notes it. */
+  const inputsRef = useRef<() => number>(() => 0);
+  /** Everything a beat left behind as it fired: enough to stand there again once the worlds are rebuilt to its moment. */
+  const snap = (sims: Sim[], fired: Fired) => {
+    const s = state.current;
+    s.snaps.set(fired, { keep: inputsRef.current(), runners: s.runners.map((r, j) => r.snapshot(sims[j])), marks: { ...s.marks }, raw: { ...s.raw }, line: s.line, claim: s.claim });
+  };
   const claim = (figs[1] ?? figs[0]).headline;
   const shownRef = useRef(recap ? -1 : shown);
   shownRef.current = recap ? -1 : shown;
@@ -78,14 +84,13 @@ export function useBeats(lesson: Lesson, step: number) {
   // Beats fired before the step was (re)entered are not announced again.
   const entered = useRef({ step, seq: 0 });
   if (entered.current.step !== step) entered.current = { step, seq: state.current.seq };
-  const [replay, setReplay] = useState<{ step: number; index: number } | null>(null);
   const [focusOverride, setFocusOverride] = useState<{ focus: Focus; until: number } | null>(null);
 
   const runnersFor = useCallback(
     (sims: Sim[]) => {
       const s = state.current;
-      if (s.sims !== sims) {
-        Object.assign(s, { sims, marks: {}, raw: { before: null, after: null }, answer: undefined, line: null, claim: null });
+      if (s.sims !== sims || s.quick !== quick) {
+        Object.assign(s, { sims, quick, snaps: new WeakMap(), marks: {}, raw: { before: null, after: null }, answer: undefined, line: null, claim: null, judge: null, met: null, missed: false });
         s.runners = figs.map(
           (f, i) =>
             new BeatRunner(seqs[i], {
@@ -93,12 +98,14 @@ export function useBeats(lesson: Lesson, step: number) {
               fill: (text) => fillIn(text, { sims, ...ctx, current: i, marks: s.marks }),
               askBefore: f.predict?.before,
               onStart: () => startRef.current(),
+              quick,
+              keep: f.break?.beat,
             }),
         );
       }
       return s.runners;
     },
-    [figs, seqs, ctx],
+    [figs, seqs, ctx, quick],
   );
 
   /** Look at the shown step's world once. `stop` asks every world to hold still (a pause, or the question). */
@@ -132,8 +139,22 @@ export function useBeats(lesson: Lesson, step: number) {
           s.line = fillIn(prediction.reveal.text, { sims, ...ctx, current: i, marks: s.marks });
         }
       }
+      if (fired) snap(sims, fired);
       const brk = figs[i].break;
       if (fired && brk && fired.beat.id === brk.beat && isOnRef.current(brk.action)) r.release();
+      // The target, once its beat has set it: met when its readings have held for long enough, knobs within their limit.
+      const goal = figs[i].tryIt;
+      if (goal && !s.met && r.current?.beat.id === TRY) {
+        s.judge ??= tryJudge(goal);
+        const on = !!goal.through && isOnRef.current(goal.through);
+        const verdict = s.judge(sims[i], valuesRef.current[i] ?? {}, on);
+        if (on) s.missed = false;
+        if (verdict === "missed") s.missed = true;
+        else if (verdict) {
+          s.met = fillIn(goal.met, { sims, ...ctx, current: i });
+          record("target", { at: i });
+        }
+      }
       const asked = r.waiting === "ask" && was !== "ask";
       if (asked) s.askedAt = Date.now();
       if (asked && track) {
@@ -142,27 +163,33 @@ export function useBeats(lesson: Lesson, step: number) {
       }
       return { fired, stop: (!!fired?.beat.pause && r.waiting === "beat") || asked };
     },
-    [runnersFor, prediction, ask, ctx, claim],
+    [runnersFor, prediction, ask, ctx, claim, figs],
   );
 
   const onGrid = useCallback((sims: Sim[]) => tick(sims, false).stop, [tick]);
 
   /** The beats bound to the running scene: what to show now, and what Next, the faults and the question do. */
-  const bind = (live: Live, faults: { run: (id: string, on: boolean) => void; isOn: (id: string) => boolean }) => {
+  const bind = (live: Live, faults: { run: (id: string, on: boolean) => void; isOn: (id: string) => boolean }, values: Values[] = []) => {
+    valuesRef.current = values;
     startRef.current = live.start;
     isOnRef.current = faults.isOn;
+    inputsRef.current = () => live.inputs.current.length;
     const runners = runnersFor(live.sims);
     const s = state.current;
     const r = recap ? null : runners[shown];
     const brk = recap ? undefined : figs[shown].break;
 
-    const at = r ? (replay?.step === step ? replay.index : r.fired.length - 1) : -1;
+    const at = r ? r.fired.length - 1 : -1;
     const cur = r?.fired[at];
+    const met = cur?.beat.id === TRY ? s.met : null;
+    // A fault come through with a reading out of line: the target stands, and says the last run did not do it.
+    const again = cur?.beat.id === TRY && !met && s.missed ? `Not yet. ${cur.text}` : null;
     const beat: BeatView | null =
       r && cur
         ? {
             id: cur.beat.id,
-            text: cur.text,
+            text: met ?? again ?? cur.text,
+            met: !!met,
             focus: cur.beat.focus ?? null,
             n: cur.index + 1,
             total: r.beats.length,
@@ -172,13 +199,13 @@ export function useBeats(lesson: Lesson, step: number) {
           }
         : null;
     const last = r?.current;
-    const fresh = last && (s.seqOf.get(last) ?? 0) > entered.current.seq ? plainText(last.text) : "";
+    // A target met is news too: it is said in the beat's place.
+    const fresh = last && (s.seqOf.get(last) ?? 0) > entered.current.seq ? plainText(met ?? again ?? last.text) : "";
     const override = focusOverride && focusOverride.until > performance.now() ? focusOverride.focus : null;
 
     /** Move on: release a paused beat (firing the break's fault), skip the question, or bring on the next beat. */
     const next = (): "beat" | "step" => {
       if (!r) return "step";
-      setReplay(null);
       if (r.waiting === "beat") {
         if (brk && r.current?.beat.id === brk.beat && !faults.isOn(brk.action)) faults.run(brk.action, true);
         r.release();
@@ -200,12 +227,36 @@ export function useBeats(lesson: Lesson, step: number) {
       // Its moment never came (a knob changed the scene, or a step was skipped): show it anyway rather than stick.
       if (!found) {
         const f = r.skip(live.sims[shown]);
-        if (f) state.current.seqOf.set(f, ++state.current.seq);
+        if (f) {
+          state.current.seqOf.set(f, ++state.current.seq);
+          snap(live.sims, f);
+        }
         stop = !!f?.beat.pause;
       }
       if (stop) live.pause();
       return "beat";
     };
+
+    /**
+     * Go back to a beat of this step: the worlds are rebuilt to the moment it fired and every runner stands where it
+     * stood then, so the scene plays on from there as it did (a beat that held the scene holds it again).
+     */
+    const rewind = (index: number) => {
+      const f = r?.fired[index];
+      const was = f && s.snaps.get(f);
+      if (!r || !f || !was) return;
+      // It plays on from there, unless the learner had stopped the scene themselves (a beat holding it is not that).
+      const plays = live.playing || r.waiting !== null;
+      live.rewindTo(f.t, was.keep);
+      runners.forEach((x, j) => x.restore(was.runners[j], live.sims[j]));
+      // Every earlier beat is before the target was set: it is open again.
+      Object.assign(s, { marks: { ...was.marks }, raw: { ...was.raw }, line: was.line, claim: was.claim, judge: null, met: null, missed: false });
+      record("rewind", { at: `${shown}:${f.beat.id}` });
+      if (r.waiting === "beat" || !plays) live.pause();
+      else live.play();
+      live.refresh();
+    };
+    const pressed = brk && r ? r.fired.findIndex((f) => f.beat.id === brk.beat) : -1;
 
     const answer = (i: number | null) => {
       s.answer = i;
@@ -217,14 +268,16 @@ export function useBeats(lesson: Lesson, step: number) {
 
     // What made a row move, for its explainer: the last beat that pointed at it, or the lesson's claim for its headline.
     const why: Record<string, string> = {};
-    const said = claim ? (s.claim ?? (claim.at ? null : fillIn(claim.sentence, { sims: live.sims, ...ctx, current: shown }))) : null;
+    const live1 = claim && !claim.at ? fillIn(claim.sentence, { sims: live.sims, ...ctx, current: shown }) : null;
+    // Read live, a number the worlds haven't measured yet reads "—": no sentence until they have.
+    const said = claim ? (s.claim ?? (live1?.includes("—") ? null : live1)) : null;
     if (claim && said) why[claim.metric] = plainText(said);
     for (const runner of runners) for (const f of runner.fired) if (f.beat.focus?.metric) why[f.beat.focus.metric] = plainText(f.text);
 
     return {
       beat,
       why,
-      /** The claim's sentence: read at its beat, or live; null when its beat hasn't fired yet. */
+      /** The claim's sentence: read at its beat, or live; null when its beat hasn't fired yet, or nothing is measured. */
       claim: said,
       /** Plain text of a beat that fired on this visit to the step, for the live region (once each). */
       announce: fresh,
@@ -240,22 +293,38 @@ export function useBeats(lesson: Lesson, step: number) {
               part: !!b.part,
             }))
             // Build lines and invitations come on with Next too, but the list is what to watch: the beats.
-            .filter((it) => !it.part && !figs[shown].invite?.some((b) => b.id === it.id))
+            .filter((it) => !it.part && it.id !== TRY && !figs[shown].invite?.some((b) => b.id === it.id))
         : [],
       /** Glossary terms the step's beats have marked so far, in order. */
       terms: r ? [...new Set(r.fired.flatMap((f) => termsIn(f.text)))] : [],
       waiting: r?.waiting ?? null,
+      /** The lesson's target has been met, in any step (the Recap says so). */
+      tried: !!s.met,
       done: r ? r.done : true,
       remaining: r ? r.beats.length - r.fired.length : 0,
       /** The break's beat is waiting for its fault. */
       breakDue: !!brk && r?.waiting === "beat" && r.current?.beat.id === brk.beat ? brk.action : null,
       predict: prediction ? ({ def: prediction, open: !recap && shown === ask && r?.waiting === "ask", answer: s.answer, line: s.line, step: ask, revealStep } satisfies PredictView) : null,
       next,
-      /** Show the previous beat again (the scene is not rewound). */
-      back: () => {
-        if (!r || at <= 0) return;
-        setReplay({ step, index: at - 1 });
-      },
+      /** Go back one beat: the scene itself goes back, and plays from there. */
+      back: () => rewind(at - 1),
+      /** Go back to any earlier beat of the step (the strip's pips). */
+      replay: rewind,
+      /**
+       * Watch the break again, slower: back to the beat that asked for it, the fault fired once more, and the scene at
+       * half speed until it is where it had got to. There once the break has been pressed and something has come of it.
+       */
+      again:
+        r && brk && pressed >= 0 && r.fired.length > pressed + 1
+          ? () => {
+              const until = live.sims[shown].t;
+              rewind(pressed);
+              if (!faults.isOn(brk.action)) faults.run(brk.action, true);
+              r.release();
+              live.replaySlow(until);
+              live.refresh();
+            }
+          : null,
       answer,
       /** A fault button was pressed: if the break was waiting for it, the beats carry on. */
       pressed: (id: string) => {
@@ -278,186 +347,6 @@ export function useBeats(lesson: Lesson, step: number) {
 
 export type Beats = ReturnType<ReturnType<typeof useBeats>["bind"]>;
 
-/**
- * Beats for a scene that loops on its own (the home page's hero) or has stages of its own (the capstone): one runner,
- * started afresh whenever `key(sim)` changes (each loop of the script, each stage). Nothing pauses; the strip shows
- * the latest beat, and a fresh one is announced.
- */
-export function useSceneBeats(beats: Beat[], key: (sim: Sim) => string | number) {
-  const r = useRef<{ key: string | number; runner: BeatRunner; sims: Sim[]; fired: number } | null>(null);
-  const latest = useRef({ beats, key });
-  latest.current = { beats, key };
-  const onGrid = useCallback((sims: Sim[]) => {
-    const { beats, key } = latest.current;
-    const k = key(sims[0]);
-    if (!r.current || r.current.key !== k || r.current.sims !== sims) {
-      r.current = { key: k, runner: new BeatRunner(beats, { timeScale: sims[0].spec.timeScale ?? 0.1 }), sims, fired: 0 };
-    }
-    r.current.runner.tick(sims[0], false, sims);
-    return false;
-  }, []);
-  const cur = r.current?.runner.current;
-  const view: BeatView | null = cur
-    ? { id: `${r.current!.key}:${cur.beat.id}`, text: cur.text, focus: cur.beat.focus ?? null, n: cur.index + 1, total: r.current!.runner.beats.length, waiting: false, part: false, follow: false }
-    : null;
-  return { onGrid, beat: view, at: cur?.t ?? null };
-}
-
-/**
- * The narration line on the stage's sheet: along its top edge, or its bottom edge on phones. It says what the scene
- * shows (`lead`), then the current beat (or, in a scene without beats, its events: a fresh one in ink, then the latest
- * one quietly). Wide stages show the beat beside the thing it names instead (the callout); the strip then keeps the
- * step's place in its beats. Phones also give it the slow-motion clock, which the dock has no room for.
- */
-export function BeatStrip({
-  lead,
-  sim,
-  clock,
-  beat,
-  announce,
-}: {
-  lead?: ReactNode;
-  sim: Sim;
-  clock?: ReactNode;
-  beat?: BeatView | null;
-  /** A beat that just fired, in plain words, for screen readers (each one once). */
-  announce?: string;
-}) {
-  const scripted = beat === undefined;
-  const fresh = scripted ? freshNote(sim) : null;
-  const text = scripted ? (fresh ?? sim.notes[sim.notes.length - 1]?.text ?? "") : "";
-  return (
-    <div className={`beat${fresh || beat ? " fresh" : ""}${beat?.waiting ? " waiting" : ""}`}>
-      {lead}
-      <p className="beat-text">
-        {beat ? (
-          <span key={beat.id}>
-            <Rich text={beat.text} />
-          </span>
-        ) : (
-          text && <span key={text}>{text}</span>
-        )}
-      </p>
-      {beat && beat.total > 1 && (
-        <span className="beat-pips" role="img" aria-label={`${beat.n} of ${beat.total}`}>
-          {Array.from({ length: beat.total }, (_, i) => (
-            <i key={i} className={i + 1 === beat.n ? "on" : i + 1 < beat.n ? "past" : undefined} />
-          ))}
-        </span>
-      )}
-      {/* Only something new is announced: not the latest beat or event shown again after a step switch. */}
-      <span className="sr-only" aria-live="polite">
-        {scripted ? (fresh ?? "") : (announce ?? "")}
-      </span>
-      {clock}
-    </div>
-  );
-}
-
-// ------------------------------------------------------------------------------------------------ callout
-
-/** Where a callout may go, in CSS px inside the stage. */
-export interface CalloutSpot {
-  /** The thing pointed at (a station's body, a waiting line, the middle of a rail). */
-  anchor: Rect;
-  /** The anchor's whole block (with its label), which the callout keeps clear of. */
-  block: Rect;
-  /** Every station and label on the stage. */
-  obstacles: Rect[];
-  /** Rails, as points along them: a callout prefers not to cover traffic. */
-  rails: Pt[][];
-  box: Size;
-}
-
-type Side = "above" | "below" | "right" | "left";
-
-const GAP = 16;
-const EDGE = 10;
-
-const overlaps = (a: Rect, b: Rect, m: number) => a.x < b.x + b.w + m && b.x < a.x + a.w + m && a.y < b.y + b.h + m && b.y < a.y + a.h + m;
-const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-
-/** The best clear place for a w×h callout: inside the stage, off every station and label, over as few rails as possible. */
-export function placeCallout(s: CalloutSpot, w: number, h: number): { x: number; y: number; side: Side } | null {
-  const { block: b, box } = s;
-  const cx = s.anchor.x + s.anchor.w / 2;
-  const cy = s.anchor.y + s.anchor.h / 2;
-  const fitX = (x: number) => clamp(x, EDGE, box.w - EDGE - w);
-  const fitY = (y: number) => clamp(y, EDGE, box.h - EDGE - h);
-  const tries: { x: number; y: number; side: Side }[] = [
-    { side: "above", x: fitX(cx - w / 2), y: b.y - GAP - h },
-    { side: "right", x: b.x + b.w + GAP, y: fitY(cy - h / 2) },
-    { side: "left", x: b.x - GAP - w, y: fitY(cy - h / 2) },
-    { side: "below", x: fitX(cx - w / 2), y: b.y + b.h + GAP },
-  ];
-  let best: { x: number; y: number; side: Side } | null = null;
-  let score = Infinity;
-  tries.forEach((t, i) => {
-    const r = { x: t.x, y: t.y, w, h };
-    if (r.x < EDGE - 0.5 || r.y < EDGE - 0.5 || r.x + w > box.w - EDGE + 0.5 || r.y + h > box.h - EDGE + 0.5) return;
-    if (overlaps(r, b, 4) || s.obstacles.some((o) => overlaps(r, o, 6))) return;
-    const rails = s.rails.filter((pts) => pts.some((p) => p.x > r.x - 4 && p.x < r.x + w + 4 && p.y > r.y - 4 && p.y < r.y + h + 4)).length;
-    const sc = rails * 10 + i;
-    if (sc < score) {
-      score = sc;
-      best = t;
-    }
-  });
-  return best;
-}
-
-/**
- * The beat's words beside the thing they name, with a short ink leader to it. It is placed in the stage's clear space;
- * when there is none, it isn't shown and the strip carries the words instead.
- */
-export function Callout({ id, text, spot, waiting }: { id: string; text: string; spot: CalloutSpot; waiting: boolean }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [at, setAt] = useState<{ x: number; y: number; side: Side; w: number; h: number } | null>(null);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const w = el.offsetWidth;
-    const h = el.offsetHeight;
-    const p = placeCallout(spot, w, h);
-    setAt((was) => (p ? (was && was.x === p.x && was.y === p.y && was.w === w && was.h === h ? was : { ...p, w, h }) : null));
-  }, [id, text, spot]);
-  const a = spot.anchor;
-  let leader: [Pt, Pt] | null = null;
-  if (at) {
-    const cx = clamp(a.x + a.w / 2, at.x + 14, at.x + at.w - 14);
-    const cy = clamp(a.y + a.h / 2, at.y + 10, at.y + at.h - 10);
-    const b = spot.block;
-    leader =
-      at.side === "above"
-        ? [{ x: cx, y: at.y + at.h }, { x: a.x + a.w / 2, y: a.y - 3 }]
-        : at.side === "below"
-          ? [{ x: cx, y: at.y }, { x: a.x + a.w / 2, y: b.y + b.h + 3 }]
-          : at.side === "right"
-            ? [{ x: at.x, y: cy }, { x: a.x + a.w + 3, y: a.y + a.h / 2 }]
-            : [{ x: at.x + at.w, y: cy }, { x: a.x - 3, y: a.y + a.h / 2 }];
-  }
-  return (
-    <>
-      {leader && (
-        <svg className="callout-leader" key={`l-${id}`} aria-hidden="true">
-          <line x1={leader[0].x} y1={leader[0].y} x2={leader[1].x} y2={leader[1].y} />
-          <circle cx={leader[1].x} cy={leader[1].y} r="2.5" />
-        </svg>
-      )}
-      <div
-        ref={ref}
-        key={id}
-        className={`callout${waiting ? " waiting" : ""}`}
-        data-placed={at ? "" : undefined}
-        data-side={at?.side}
-        style={at ? { left: at.x, top: at.y } : undefined}
-        aria-hidden="true"
-      >
-        <Rich text={text} />
-      </div>
-    </>
-  );
-}
 
 // ------------------------------------------------------------------------------------------------ the prediction
 

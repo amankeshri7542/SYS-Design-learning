@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { lessonOf } from "../src/lib/lessons/all";
-import { BeatRunner, GRID, fillIn, placeholdersIn, plainText, sequenceOf, stepGrid, termsIn, unresolved, wordCount, type Beat } from "../src/lib/lessons/beats";
-import { beatsOf, buildSteps, defaultsOf, holdsTraffic } from "../src/lib/lessons/types";
-import { walk } from "../src/lib/lessons/walk";
+import { ALL_LESSONS, lessonOf } from "../src/lib/lessons/all";
+import { BeatRunner, GRID, fillIn, placeholdersIn, plainText, sequenceOf, stepGrid, termsIn, unresolved, wordCount, type Beat, type RunnerSnap } from "../src/lib/lessons/beats";
+import { TRY_FAULT, TRY_HOLD, TRY_SETTLE, beatsOf, buildSteps, defaultsOf, holdsTraffic, tryJudge } from "../src/lib/lessons/types";
+import { walk, warmOf } from "../src/lib/lessons/walk";
+import { open, rebuild, type Input } from "../src/lib/sim/replay";
 import { Sim } from "../src/lib/sim/engine";
 import { measure } from "../src/lib/sim/metrics";
 import type { NodeSpec, SceneSpec } from "../src/lib/sim/types";
@@ -168,6 +169,89 @@ test("build lines come first, a part at a time, and the traffic starts once they
   assert.equal(sim.started, true);
 });
 
+test("the quick pace: no build lines, and nothing holds the scene but the break and the question", () => {
+  const sim = new Sim(scene());
+  sim.hold();
+  const f = {
+    parts: [{ node: "u", text: "Users: 30 a second." }, { node: "s", text: "Server: 4 workers." }],
+    beats: [
+      { id: "look", when: { at: 0 }, text: "Watch.", pause: true },
+      { id: "press", when: { wait: 0 }, text: "Press the button.", pause: true },
+      { id: "after", when: { wait: 0 }, text: "See." },
+    ] satisfies Beat[],
+  };
+  assert.deepEqual(beatsOf(f as never, true).map((b) => b.id), ["look", "press", "after"], "the build lines are left out");
+  assert.equal(beatsOf(f as never).length, 5, "the guided pace keeps them");
+  const r = new BeatRunner(beatsOf(f as never, true), { timeScale: 0.1, askBefore: "after", onStart: () => sim.start(), quick: true, keep: "press" });
+  const run = (ms: number) => stepGrid([sim], ms, (ss) => (r.tick(ss[0]), false));
+  run(10);
+  assert.equal(sim.started, true, "the traffic begins at once");
+  assert.deepEqual(r.fired.map((b) => b.beat.id), ["look"]);
+  assert.equal(r.waiting, null, "a beat that would hold the scene lets it run");
+  run(200);
+  assert.equal(r.fired.length, 1, "it still has its moment on screen");
+  run(200);
+  assert.deepEqual(r.fired.map((b) => b.beat.id), ["look", "press"]);
+  assert.equal(r.waiting, "beat", "the break's beat still waits for its fault");
+  r.release();
+  run(10);
+  assert.equal(r.waiting, "ask", "and the question is still asked");
+  r.answer();
+  run(10);
+  assert.equal(r.done, true);
+});
+
+test("a target is judged only once the knobs have been still, and only when its readings hold for long enough", () => {
+  const sim = new Sim(scene());
+  sim.step(1000);
+  // A reading that always holds: the judge's own clock is what is under test.
+  const target = { text: "x.", knob: "k", goal: [{ metric: { id: "throughput" as const, label: "Answered" }, is: ">" as const, value: -1 }], within: (v: Record<string, number>) => v.k >= 2, met: "", solution: {}, miss: {} };
+  const judge = tryJudge(target);
+  const run = (ms: number, v: Record<string, number>) => {
+    let met = false;
+    stepGrid([sim], ms, (ss) => (met = judge(ss[0], v) === true));
+    return met;
+  };
+  assert.equal(run(2000, { k: 1 }), false, "outside the target's limit it is never met");
+  assert.equal(run(TRY_SETTLE - 20, { k: 2 }), false, "a knob that just moved has not settled");
+  assert.equal(run(TRY_HOLD - 20, { k: 2 }), false, "settled, the readings have not held long enough yet");
+  assert.equal(run(60, { k: 2 }), true, "then it is met");
+  assert.equal(run(100, { k: 3 }), false, "another move starts the wait again");
+});
+
+test("a target through a fault: met when a fault pressed while it watches ends with every reading held, knobs untouched", () => {
+  const sim = new Sim(scene());
+  sim.step(1000);
+  const always = { metric: { id: "throughput" as const, label: "Answered" }, is: ">" as const, value: -1 };
+  const target = { text: "x.", knob: "k", through: "f", goal: [always], within: (v: Record<string, number>) => v.k >= 2, met: "", solution: {}, miss: {} };
+  const run = (judge: ReturnType<typeof tryJudge>, ms: number, v: Record<string, number>, on: boolean) => {
+    let met = false;
+    stepGrid([sim], ms, (ss) => (met = met || judge(ss[0], v, on) === true));
+    return met;
+  };
+  let judge = tryJudge(target);
+  assert.equal(run(judge, 300, { k: 2 }, true), false, "a fault already on when the target is set does not count");
+  assert.equal(run(judge, TRY_SETTLE + 100, { k: 2 }, false), false, "nor does its end");
+  assert.equal(run(judge, 300, { k: 2 }, true), false, "pressed again, it is being come through");
+  assert.equal(run(judge, TRY_SETTLE - 30, { k: 2 }, false), false, "it has ended, but a reading lags it");
+  assert.equal(run(judge, 60, { k: 2 }, false), true, "then it is met");
+  judge = tryJudge(target);
+  run(judge, 50, { k: 2 }, false);
+  run(judge, 300, { k: 2 }, true);
+  run(judge, 100, { k: 3 }, true);
+  assert.equal(run(judge, TRY_SETTLE + 100, { k: 3 }, false), false, "a knob moved while the fault ran: that run proves nothing");
+  judge = tryJudge(target);
+  run(judge, 50, { k: 1 }, false);
+  run(judge, 300, { k: 1 }, true);
+  let said: unknown = false;
+  stepGrid([sim], TRY_SETTLE + 100, (ss) => ((said = judge(ss[0], { k: 1 }, false)), said !== false));
+  assert.equal(said, "missed", "outside the target's limit it is not met, and the learner is told the run missed");
+  judge = tryJudge(target);
+  run(judge, 50, { k: 2 }, false);
+  run(judge, TRY_FAULT - 50, { k: 2 }, true);
+  assert.equal(run(judge, TRY_SETTLE + 100, { k: 2 }, false), false, "a press undone at once proves nothing");
+});
+
 test("numbers fill in from the named world and node; unknown ones are reported", () => {
   const lesson = lessonOf("caching")!;
   const sims = buildSteps(lesson.figures, lesson.figures.map(defaultsOf)).map((s) => new Sim(s));
@@ -206,5 +290,64 @@ test("the reference walks: every beat fires and every prediction is true", () =>
     const w = walk(lessonOf(slug)!);
     assert.deepEqual(w.missing, [], `${slug}: every beat fires`);
     assert.equal(w.prediction?.holds, true, `${slug}: the prediction's answer is what happens`);
+  }
+});
+
+test("going back to a beat: the world is rebuilt, the runner restored, and the same beats follow at the same moments", () => {
+  for (const lesson of ALL_LESSONS) {
+    const figs = lesson.figures;
+    const f = figs[0];
+    const specs = buildSteps(figs, figs.map(defaultsOf));
+    const opening = { hold: holdsTraffic(figs), warm: warmOf(lesson) };
+    let sims = open(specs, opening);
+    const inputs: Input[] = [];
+    const act = (run: Input["run"]) => {
+      run(sims);
+      inputs.push({ t: sims[0].t, run });
+    };
+    const r = new BeatRunner(beatsOf(f), {
+      timeScale: specs[0].timeScale ?? 0.1,
+      askBefore: f.predict?.before,
+      onStart: () => act((ss) => ss.forEach((s) => s.start())),
+    });
+    const fired: { at: string; t: number; snap: RunnerSnap; keep: number }[] = [];
+    // A learner who moves on at once: releases a paused beat (pressing the break when it asks), answers the question.
+    const react = () => {
+      if (r.waiting === "beat") {
+        if (f.break && r.current?.beat.id === f.break.beat) act((ss) => figs.forEach((g, j) => g.actions?.find((a) => a.id === f.break!.action)?.run(ss[j], true)));
+        r.release();
+      }
+      if (r.waiting === "ask") r.answer();
+    };
+    const play = () => {
+      for (let guard = 0; !r.done && guard < 400; guard++) {
+        const moved = stepGrid(sims, 20000, (ss) => {
+          const was = r.waiting;
+          const b = r.tick(ss[0], false, ss);
+          // The snapshot is taken as the beat fires, before the learner does anything about it.
+          if (b) fired.push({ at: `${b.beat.id}@${b.t}`, t: b.t, snap: r.snapshot(ss[0]), keep: inputs.length });
+          return !!b || (r.waiting === "ask" && was !== "ask");
+        });
+        if (!moved) break;
+        react();
+      }
+    };
+    play();
+    const first = fired.map((x) => x.at);
+    assert.ok(first.length >= 3, `${lesson.slug}: its first step's beats fire`);
+    // Back to the first beat, one in the middle, and the one before last.
+    for (const k of new Set([0, Math.floor(first.length / 2), first.length - 2])) {
+      const back = fired[k];
+      sims = rebuild(specs, opening, inputs.slice(0, back.keep), back.t);
+      inputs.length = back.keep;
+      r.restore(back.snap, sims[0]);
+      fired.length = k + 1;
+      assert.equal(r.current?.beat.id, back.at.split("@")[0], `${lesson.slug}: the runner stands on the beat gone back to`);
+      react();
+      play();
+      // The same beats at the same moments: a question already answered is not asked again, but its moment still
+      // takes the one grid step it took, so the run after it is the same run.
+      assert.deepEqual(fired.map((x) => x.at), first, `${lesson.code} ${lesson.slug}: back to beat ${k + 1} of ${first.length}`);
+    }
   }
 });

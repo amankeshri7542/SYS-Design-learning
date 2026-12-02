@@ -12,7 +12,7 @@ import type { LessonMeta, Line } from "./types";
 
 /** The lines, in the map's order: topics as rows. Stories ride several lines, so they are journeys, not a row. */
 export const LINES: Line[] = [
-  { id: "networking", letter: "N", name: "Networking", blurb: "What crosses the wire: a request, its answer, the acknowledgement, and what goes wrong on the way." },
+  { id: "networking", letter: "N", name: "Networking", blurb: "What crosses the wire between machines, and what goes wrong on the way." },
   { id: "foundations", letter: "F", name: "Foundations", blurb: "How a request is served, and what happens when there are too many." },
   { id: "caching", letter: "C", name: "Caching", blurb: "Answer from a nearby copy instead of doing the work again." },
   { id: "data", letter: "D", name: "Data", blurb: "Copying and splitting data across machines, and what that costs." },
@@ -137,6 +137,36 @@ export const PATH: string[] = [
   "consistency-vs-availability", "quorums", "leader-election", "locks-and-double-booking",
   "cold-caches-and-herds", "hedged-requests", "nearest-region-and-failover", "sagas", "cascading-failures",
   "web-crawler", "video-premiere", "flash-sale", "payments", "chat", "news-feed", "ride-matching", "click-counting",
+];
+
+/** A stretch of the path with one promise: a chapter of the course's story. */
+export interface Chapter {
+  /** Short enough for a bar: six words at most. */
+  name: string;
+  /** What the learner can do by its end, in one line. */
+  promise: string;
+  /** Its first stop on `PATH`; it runs until the next chapter's first stop. */
+  first: string;
+}
+
+/**
+ * The path in chapters: each is three to eight stops with one promise, and each begins where the last one's answer ran
+ * out. The first is the home page's first ride. A chapter that a journey rides ends on that journey; the last chapter
+ * is the journeys themselves. `tests/lessons.test.ts` checks they cover `PATH` exactly, in order.
+ */
+export const CHAPTERS: Chapter[] = [
+  { name: "How the web answers you", promise: "Follow one request from your phone to the server that answers it.", first: "request-and-response" },
+  { name: "One server is not enough", promise: "Add servers, share the work between them, and survive one failing.", first: "scaling-up-vs-out" },
+  { name: "Faster answers, steadier work", promise: "Answer from a nearby copy, do slow work later, and say how often failing is allowed.", first: "caching" },
+  { name: "When the network pushes back", promise: "Give up in time, send only what the other side can take, and slow the sender down.", first: "timeouts-and-deadlines" },
+  { name: "Data that outgrows one machine", promise: "Keep copies fresh, survive a crowd at an empty cache, and split data across machines.", first: "stale-data" },
+  { name: "Messages that must arrive", promise: "Tell many listeners, try again without doing a thing twice, and park what keeps failing.", first: "publish-subscribe" },
+  { name: "Staying up under load", promise: "Turn away what you cannot serve, stop calling what is down, and grow before you fall.", first: "rate-limiting" },
+  { name: "Failing small, changing safely", promise: "Keep one failure in one room, release without a bang, then run a whole system yourself.", first: "load-shedding" },
+  { name: "Deeper into wires and caches", promise: "See what a balancer reads, what blocks a connection, and what a write does to a cache.", first: "l4-vs-l7" },
+  { name: "Order and agreement", promise: "Keep events in order, count them in windows, and get machines to agree on one answer.", first: "partitioned-logs" },
+  { name: "Failure at scale", promise: "Meet the failures that only show up big: cold caches, slow tails, and one fault taking the rest.", first: "cold-caches-and-herds" },
+  { name: "Whole systems", promise: "Build eight real systems stage by stage, each riding the lessons before it.", first: "web-crawler" },
 ];
 
 /** The interview fast lane (curriculum §5): the canon, in order. The home page lists the live ones. */

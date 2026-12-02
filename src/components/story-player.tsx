@@ -7,9 +7,13 @@ import type { LessonMeta, PageNav, Values } from "@/lib/lessons/types";
 import type { Sim } from "@/lib/sim/engine";
 import { formatMetric, formatTarget, measure } from "@/lib/sim/metrics";
 import { record } from "@/lib/record";
-import { BeatStrip, useSceneBeats } from "./beats";
+import { BACK, BarLine, BarTitle, FORWARD } from "./bar";
+import { BeatStrip } from "./strip";
 import { KeyPopover } from "./key";
-import { ArrowIcon, Clock, MetricList, Transport, freshNote, useLiveSims } from "./live";
+import { ArrowIcon, Clock, Transport, freshNote, useLiveSims } from "./live";
+import { useSceneBeats } from "./scene-beats";
+import { useVisited } from "./visited";
+import { MetricList } from "./scene-run";
 import { Shell, usePlayerKeys } from "./shell";
 import { Stage } from "./stage";
 
@@ -66,6 +70,7 @@ export function StoryPlayer({ meta, nav, why, def }: { meta: LessonMeta; nav: Pa
   const allDone = cleared.every(Boolean);
   const pct = Math.min(1, held / S.hold);
   const cost = def.cost(arch);
+  const explain = useMemo(() => ({ lesson: meta.slug, learn: nav.learn }), [meta.slug, nav.learn]);
   // The learning record: each stage cleared, once, with the design's price.
   const noted = useRef(new Set<number>());
   useEffect(() => {
@@ -81,26 +86,19 @@ export function StoryPlayer({ meta, nav, why, def }: { meta: LessonMeta; nav: Pa
       rootRef={live.rootRef as React.Ref<HTMLDivElement>}
       bar={
         <>
-          <nav className="bar-line" aria-label="Journeys">
-            <Link href="/#journeys" className="roundel-sm" aria-label="Journeys" title="Journeys">
-              ★
-            </Link>
-          </nav>
-          <h1 className="bar-title" title={why}>
-            <span className="bar-code">{meta.code}</span>
-            <span className="bar-name">{meta.title}</span>
-          </h1>
+          <BarLine nav={nav} />
+          <BarTitle nav={nav} why={why} />
           <KeyPopover />
           <span className="bar-arrows">
             {prev ? (
-              <Link href={`/learn/${prev.slug}`} className="icon-link" aria-label={`Previous lesson: ${prev.title}`} title={`${prev.code} ${prev.title}`}>
+              <Link href={`/learn/${prev.slug}`} className="icon-link" aria-label={`Previous lesson: ${prev.title}`} title={`${prev.code} ${prev.title}`} transitionTypes={BACK}>
                 <ArrowIcon dir="left" />
               </Link>
             ) : (
               <span />
             )}
             {next && (
-              <Link href={`/learn/${next.slug}`} className="icon-link" aria-label={`Next lesson: ${next.title}`} title={`${next.code} ${next.title}`}>
+              <Link href={`/learn/${next.slug}`} className="icon-link" aria-label={`Next lesson: ${next.title}`} title={`${next.code} ${next.title}`} transitionTypes={FORWARD}>
                 <ArrowIcon />
               </Link>
             )}
@@ -131,6 +129,7 @@ export function StoryPlayer({ meta, nav, why, def }: { meta: LessonMeta; nav: Pa
           drawRef={live.drawRef}
           focus={eventLater ? null : beats.beat?.focus}
           callout={!eventLater && beats.beat ? { id: beats.beat.id, text: beats.beat.text, waiting: false } : null}
+          explain={explain}
         />
       }
       panel={
@@ -166,6 +165,7 @@ export function StoryPlayer({ meta, nav, why, def }: { meta: LessonMeta; nav: Pa
             <details className="story-hint">
               <summary>Hint</summary>
               <p>{S.hint}</p>
+              {!!nav.rode?.length && <Rode lessons={nav.rode} />}
             </details>
           </div>
           <div className="story-build" role="group" aria-label="Architecture">
@@ -218,6 +218,24 @@ export function StoryPlayer({ meta, nav, why, def }: { meta: LessonMeta; nav: Pa
         </>
       }
     />
+  );
+}
+
+/**
+ * The lessons a journey rides, under its hint: each shows one of the ideas the journey needs, so a rider who is stuck
+ * knows where to look. The ones already seen are ticked.
+ */
+function Rode({ lessons }: { lessons: LessonMeta[] }) {
+  const { visited } = useVisited();
+  return (
+    <p className="story-rode">
+      <span>It rides</span>
+      {lessons.map((l) => (
+        <Link key={l.slug} href={`/learn/${l.slug}`} className={visited.has(l.slug) ? "seen" : undefined} transitionTypes={BACK}>
+          {l.code} {l.title}
+        </Link>
+      ))}
+    </p>
   );
 }
 

@@ -1,79 +1,90 @@
-/* System Lab: an animated field guide, set in signage. Tokens first, then layout, then components. */
+/* System Lab: an animated field guide, set in the colours and type of amankeshri.com. Tokens first, then layout, then
+   components. */
 
-/* ------------------------------------------------------------------ tokens: the day edition */
+/* ------------------------------------------------------------------ tokens: the night edition (the default: a
+   near-black ground, cream ink, and the portfolio's four colours) */
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 
-  /* Paper and ink */
-  --paper: #f4f3ef;
-  --surface: #fdfcfa;
-  --stage: #faf9f6;
-  --card: #ffffff;
-  --ink: #15171c;
-  --ink-2: #3b3f48;
-  --muted: #666b74;
-  --rule: #e3e1db;
-  --track: #e6e4de;
-  --rail: #a3aab5;
-  --rail-core: #eceef1;
-  --socket: #ecebe6;
-  --socket-edge: #d3d0c8;
-  --accent: #3d63ff;
-  --accent-hover: #2a4fe0;
-  --on-accent: #ffffff;
+  /* Ground and ink */
+  --paper: #0a0a0f;
+  --surface: #13131b;
+  --stage: #0e0e15;
+  --card: #1a1a25;
+  --ink: #f5f2ea;
+  --ink-2: #cfcbc2;
+  --muted: #a9a59c;
+  --rule: #262633;
+  --track: #2a2a38;
+  --rail: #56566b;
+  --rail-core: #1b1b26;
+  --socket: #20202c;
+  --socket-edge: #3b3b4d;
+
+  /* The brand's colours. Pink is the one thing to press (and the focus ring); lime marks a word or a label. Neither is
+     ever a dot. The -ink variants carry text; the fills carry text with --on-*. */
+  --accent: #ff4fd8;
+  --accent-hover: #ff7ae2;
+  --on-accent: #0a0a0f;
+  --accent-ink: #ff4fd8;
+  --hi: #d4ff3a;
+  --on-hi: #0a0a0f;
+  --hi-ink: #d4ff3a;
 
   /* Request dots: canvas and legend only, never text. The mapping is fixed (CLAUDE.md). */
-  --dot-req: #3d63ff;
-  --dot-slow: #f29e0c;
-  --dot-ok: #12a35c;
-  --dot-stale: #8b5cf6;
-  --dot-turned: #8a94a6;
-  --dot-err: #e5383b;
+  --dot-req: #7b90ff;
+  --dot-slow: #ffb13b;
+  --dot-ok: #2fd28a;
+  --dot-stale: #a98bff;
+  --dot-turned: #8f9bb1;
+  --dot-err: #ff5c60;
 
   /* Text-safe tones */
-  --t-ok: #0b7a44;
-  --t-warn: #9a5b00;
-  --t-bad: #c01f2b;
-  --t-stale: #6d3fd6;
-  --t-req: #2a4fe0;
+  --t-ok: #4fe0a0;
+  --t-warn: #ffbf5c;
+  --t-bad: #ff7a7d;
+  --t-stale: #b9a2ff;
+  --t-req: #93a4ff;
 
   /* Filled tones and the text that sits on them: badges, an armed fault, the current step's number */
-  --bad: #c01f2b;
-  --on-bad: #ffffff;
-  --warn: #f29e0c;
-  --on-warn: #15171c;
-  --good: #12a35c;
-  --on-good: #15171c;
-  --stale: #6d3fd6;
-  --on-stale: #ffffff;
+  --bad: #ff5c60;
+  --on-bad: #0a0a0f;
+  --warn: #ffb13b;
+  --on-warn: #0a0a0f;
+  --good: #2fd28a;
+  --on-good: #0a0a0f;
+  --stale: #a98bff;
+  --on-stale: #0a0a0f;
 
   /* Lines. The fill identifies a line (roundels, tracks, rules); the -ink variant carries text and small chips. */
-  --l-networking: #6e7d14;
-  --l-networking-ink: #56620d;
-  --l-foundations: #0b8a8a;
-  --l-foundations-ink: #087070;
-  --l-caching: #e0560c;
-  --l-caching-ink: #b94406;
-  --l-data: #c2255c;
-  --l-data-ink: #a81f4f;
-  --l-async: #2f3e9e;
-  --l-async-ink: #2a3790;
-  --l-resilience: #8f6516;
-  --l-resilience-ink: #7a5410;
-  --l-operating: #7a2f5e;
-  --l-operating-ink: #7a2f5e;
-  --l-stories: #15171c;
-  --l-stories-ink: #15171c;
+  --l-networking: #a8bb3a;
+  --l-networking-ink: #a8bb3a;
+  --l-foundations: #25b8b8;
+  --l-foundations-ink: #25b8b8;
+  --l-caching: #ff7a33;
+  --l-caching-ink: #ff7a33;
+  --l-data: #f0508a;
+  --l-data-ink: #f0508a;
+  --l-async: #7a8cf5;
+  --l-async-ink: #7a8cf5;
+  --l-resilience: #d2a043;
+  --l-resilience-ink: #d2a043;
+  --l-operating: #d888b8;
+  --l-operating-ink: #d888b8;
+  --l-stories: #f5f2ea;
+  --l-stories-ink: #f5f2ea;
 
-  /* Type: signage (Overpass, 16px and up), the guide's voice (Newsreader), body and UI (Atkinson), numbers (Overpass Mono) */
+  /* Type: headlines (Unbounded), reading and UI (Space Grotesk), labels and numbers (Space Mono), lettering inside a
+     drawing (Atkinson Hyperlegible and Overpass Mono: the stage is measured for them), one word of flourish
+     (Shrikhand). */
   --fs-caption: 12px;
   --fs-meta: 13px;
   --fs-ui: 14px;
-  --fs-body: 15.5px;
+  --fs-body: 15px;
   --fs-home: 17px;
   --fs-h3: 20px;
-  --fs-step: 24px;
+  --fs-step: 23px;
   --fs-section: 32px;
   --fs-hero: 44px;
   --fs-h1: 60px;
@@ -93,12 +104,14 @@
   --sp-8: 64px;
   --sp-9: 96px;
   --r-chip: 4px;
-  --r-ctl: 8px;
-  --r-card: 12px;
+  --r-ctl: 10px;
+  --r-card: 14px;
   --r-sheet: 20px;
   --r-round: 999px;
-  --e-raised: 0 1px 0 rgb(21 23 28 / 0.04), 0 12px 32px -20px rgb(21 23 28 / 0.28);
-  --e-sheet: inset 0 1px 0 rgb(255 255 255 / 0.85);
+  --e-raised: 0 1px 0 rgb(0 0 0 / 0.25), 0 18px 40px -24px rgb(0 0 0 / 0.75);
+  --e-sheet: inset 0 1px 0 rgb(255 255 255 / 0.03);
+  /* The hard shadow under the home pages' buttons and stickers: an offset block of ink, never blurred. */
+  --e-hard: 4px 4px 0 var(--ink);
 
   /* Motion (src/lib/motion.ts) */
   --dur-fast: 120ms;
@@ -117,71 +130,75 @@
   --ease-linear: linear;
 }
 
-/* ------------------------------------------------------------------ tokens: the night edition (deep tinted ink, not black) */
+/* ------------------------------------------------------------------ tokens: the day edition (paper and navy ink; the
+   header's switch sets data-theme, and the script in layout.tsx restores it before the first paint) */
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
+:root[data-theme="day"] {
+  color-scheme: light;
 
-    --paper: #0e1116;
-    --surface: #151921;
-    --stage: #11151c;
-    --card: #171c25;
-    --ink: #ecebe6;
-    --ink-2: #c3c5cc;
-    --muted: #8e939d;
-    --rule: #262b35;
-    --track: #282e3a;
-    --rail: #4b5464;
-    --rail-core: #1c222d;
-    --socket: #232a36;
-    --socket-edge: #374050;
-    --accent: #6c8aff;
-    --accent-hover: #8aa2ff;
-    --on-accent: #0e1116;
+  --paper: #f4f3ef;
+  --surface: #fdfcfa;
+  --stage: #faf9f6;
+  --card: #ffffff;
+  --ink: #111722;
+  --ink-2: #3c4657;
+  --muted: #5a6578;
+  --rule: #e3e1db;
+  --track: #e6e4de;
+  --rail: #a3aab5;
+  --rail-core: #eceef1;
+  --socket: #ecebe6;
+  --socket-edge: #d3d0c8;
 
-    --dot-req: #6c8aff;
-    --dot-slow: #ffb13b;
-    --dot-ok: #2fd28a;
-    --dot-stale: #a98bff;
-    --dot-turned: #8f9bb1;
-    --dot-err: #ff5c60;
+  --accent: #e935c4;
+  --accent-hover: #f455d0;
+  --on-accent: #111722;
+  --accent-ink: #b3128f;
+  --hi: #d4ff3a;
+  --on-hi: #111722;
+  --hi-ink: #55700a;
 
-    --t-ok: #4fe0a0;
-    --t-warn: #ffbf5c;
-    --t-bad: #ff7a7d;
-    --t-stale: #b9a2ff;
-    --t-req: #8aa2ff;
+  --dot-req: #3d63ff;
+  --dot-slow: #f29e0c;
+  --dot-ok: #12a35c;
+  --dot-stale: #8b5cf6;
+  --dot-turned: #8a94a6;
+  --dot-err: #e5383b;
 
-    --bad: #ff5c60;
-    --on-bad: #0e1116;
-    --warn: #ffb13b;
-    --on-warn: #0e1116;
-    --good: #2fd28a;
-    --on-good: #0e1116;
-    --stale: #a98bff;
-    --on-stale: #0e1116;
+  --t-ok: #0b7a44;
+  --t-warn: #9a5b00;
+  --t-bad: #c01f2b;
+  --t-stale: #6d3fd6;
+  --t-req: #2a4fe0;
 
-    --l-networking: #a8bb3a;
-    --l-networking-ink: #a8bb3a;
-    --l-foundations: #25b8b8;
-    --l-foundations-ink: #25b8b8;
-    --l-caching: #ff7a33;
-    --l-caching-ink: #ff7a33;
-    --l-data: #f0508a;
-    --l-data-ink: #f0508a;
-    --l-async: #7a8cf5;
-    --l-async-ink: #7a8cf5;
-    --l-resilience: #d2a043;
-    --l-resilience-ink: #d2a043;
-    --l-operating: #d888b8;
-    --l-operating-ink: #d888b8;
-    --l-stories: #ecebe6;
-    --l-stories-ink: #ecebe6;
+  --bad: #c01f2b;
+  --on-bad: #ffffff;
+  --warn: #f29e0c;
+  --on-warn: #111722;
+  --good: #12a35c;
+  --on-good: #111722;
+  --stale: #6d3fd6;
+  --on-stale: #ffffff;
 
-    --e-raised: 0 1px 0 rgb(0 0 0 / 0.25), 0 18px 40px -24px rgb(0 0 0 / 0.75);
-    --e-sheet: inset 0 1px 0 rgb(255 255 255 / 0.03);
-  }
+  --l-networking: #6e7d14;
+  --l-networking-ink: #56620d;
+  --l-foundations: #0b8a8a;
+  --l-foundations-ink: #087070;
+  --l-caching: #e0560c;
+  --l-caching-ink: #b94406;
+  --l-data: #c2255c;
+  --l-data-ink: #a81f4f;
+  --l-async: #2f3e9e;
+  --l-async-ink: #2a3790;
+  --l-resilience: #8f6516;
+  --l-resilience-ink: #7a5410;
+  --l-operating: #7a2f5e;
+  --l-operating-ink: #7a2f5e;
+  --l-stories: #111722;
+  --l-stories-ink: #111722;
+
+  --e-raised: 0 1px 0 rgb(17 23 34 / 0.04), 0 12px 32px -20px rgb(17 23 34 / 0.28);
+  --e-sheet: inset 0 1px 0 rgb(255 255 255 / 0.85);
 }
 
 /* ------------------------------------------------------------------ base */
@@ -223,8 +240,9 @@ body {
 h1,
 h2,
 h3 {
-  font-family: var(--font-display), system-ui, sans-serif;
+  font-family: var(--font-body), system-ui, sans-serif;
   line-height: 1.05;
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 
@@ -308,8 +326,9 @@ fieldset {
   min-height: 40px;
   color: var(--ink);
   text-decoration: none;
-  font: 800 19px/1 var(--font-display);
-  letter-spacing: -0.02em;
+  font: 800 15px/1 var(--font-display);
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
 }
 
 .brand-mark {
@@ -331,7 +350,7 @@ fieldset {
 }
 
 .brand-compact .brand-name {
-  font-size: 16px;
+  font-size: 13px;
 }
 
 .site-head {
@@ -340,16 +359,40 @@ fieldset {
   z-index: 20;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-4);
+  gap: var(--sp-3);
   padding: var(--sp-2) clamp(16px, 3vw, 40px);
   border-bottom: 1px solid var(--rule);
   background: var(--paper);
 }
 
+/* Who made it, beside the mark: a sticker that leads to the portfolio. */
+.byline {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px dashed color-mix(in srgb, var(--hi-ink) 60%, transparent);
+  border-radius: var(--r-round);
+  color: var(--hi-ink);
+  font: 700 11px/1 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-decoration: none;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.byline:hover {
+  border-style: solid;
+  background: var(--hi);
+  color: var(--on-hi);
+}
+
 .site-nav {
   display: flex;
-  gap: var(--sp-1);
+  gap: 2px;
+  margin-left: auto;
 }
 
 .site-nav a {
@@ -357,10 +400,12 @@ fieldset {
   align-items: center;
   min-height: 44px;
   padding: 0 var(--sp-3);
-  border-radius: var(--r-ctl);
+  border-radius: var(--r-round);
   color: var(--ink-2);
-  font: 600 15px/1 var(--font-body);
+  font: 700 12.5px/1 var(--font-mono);
+  letter-spacing: 0.05em;
   text-decoration: none;
+  text-transform: uppercase;
   transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 
@@ -369,20 +414,118 @@ fieldset {
   color: var(--ink);
 }
 
+/* The edition switch: a moon by night, a sun by day. The script in layout.tsx answers it. */
+.theme-switch {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-round);
+  color: var(--ink-2);
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+
+.theme-switch:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.theme-switch:active {
+  transform: scale(0.94);
+}
+
+.theme-switch svg {
+  width: 18px;
+  height: 18px;
+}
+
+.theme-switch .sun,
+:root[data-theme="day"] .theme-switch .moon {
+  display: none;
+}
+
+:root[data-theme="day"] .theme-switch .sun {
+  display: block;
+}
+
+/* The footer: what the simulations are, and who made them. */
 .site-foot {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--sp-2) var(--sp-5);
-  margin-top: var(--sp-8);
-  padding: var(--sp-5) clamp(16px, 3vw, 40px) var(--sp-6);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--sp-5) var(--sp-7);
+  margin-top: var(--sp-9);
+  padding: var(--sp-6) clamp(16px, 3vw, 40px) var(--sp-6);
   border-top: 1px solid var(--rule);
   color: var(--muted);
   font-size: var(--fs-ui);
 }
 
 .site-foot p {
+  max-width: 62ch;
   margin: 0;
+}
+
+.foot-made {
+  display: grid;
+  gap: 6px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.foot-made small {
+  color: var(--accent-ink);
+  font: 700 var(--fs-caption)/1.2 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.foot-made strong {
+  font: 900 clamp(1.5rem, 3vw, 2.4rem)/0.95 var(--font-display);
+  letter-spacing: -0.05em;
+  text-transform: uppercase;
+}
+
+.foot-made span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--hi-ink);
+  font: 700 var(--fs-meta)/1.2 var(--font-mono);
+  letter-spacing: 0.04em;
+}
+
+.foot-made span::after {
+  content: "\2197";
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.foot-made:hover span::after {
+  transform: translate(2px, -2px);
+}
+
+.foot-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px var(--sp-4);
+  grid-column: 1 / -1;
+  padding-top: var(--sp-4);
+  border-top: 1px dashed var(--rule);
+  font: 400 var(--fs-caption)/1.4 var(--font-mono);
+  letter-spacing: 0.03em;
+}
+
+.foot-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--ink-2);
+}
+
+.foot-links span {
+  margin-left: auto;
+  align-self: center;
 }
 
 /* ------------------------------------------------------------------ buttons & segmented controls */
@@ -470,35 +613,41 @@ svg.stroke {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: 48px;
-  padding: 0 22px;
-  border-radius: var(--r-ctl);
+  min-height: 48px;
+  padding: 6px 24px;
+  border-radius: var(--r-round);
   background: var(--accent);
   color: var(--on-accent);
-  font: 700 16px/1 var(--font-display);
+  font: 700 16px/1.15 var(--font-body);
   text-decoration: none;
   transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }
 
+/* The home pages' buttons: the display face, on a block of ink that the button lifts off and presses into. The shadow
+   steps (it is not animated); only the transform moves. */
+main:has(> .site-head) .btn-primary {
+  box-shadow: var(--e-hard);
+  font: 800 14px/1.15 var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+main:has(> .site-head) .btn-primary:hover {
+  box-shadow: 6px 6px 0 var(--ink);
+  transform: translate(-2px, -2px);
+}
+
+main:has(> .site-head) .btn-primary:active {
+  box-shadow: 1px 1px 0 var(--ink);
+  transform: translate(3px, 3px);
+}
+
+main:has(> .site-head) .btn-primary:disabled {
+  box-shadow: none;
+  transform: none;
+}
+
 .btn-primary:hover {
   background: var(--accent-hover);
-}
-
-.btn-quiet {
-  display: inline-flex;
-  align-items: center;
-  height: 48px;
-  padding: 0 18px;
-  border: 1px solid var(--rule);
-  border-radius: var(--r-ctl);
-  color: var(--ink);
-  font: 700 16px/1 var(--font-display);
-  text-decoration: none;
-  transition: border-color var(--dur-fast) var(--ease-out);
-}
-
-.btn-quiet:hover {
-  border-color: var(--muted);
 }
 
 .icon-link {
@@ -586,36 +735,299 @@ svg.stroke {
 
 /* ------------------------------------------------------------------ home */
 
-/* The masthead: the promise and where to start on the left, the live scene on the right. About 58% of the screen, so
-   the route begins above the fold. */
+/* The pages that scroll (the ones with the site's header) sit on the portfolio's dotted ground. Lesson pages stay
+   plain: there the simulation is the only thing that draws the eye. */
+main:has(> .site-head) {
+  background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--ink) 9%, transparent) 1px, transparent 1.5px);
+  background-size: 26px 26px;
+}
+
+/* Two pools of colour behind the promise and the live scene. Gradients, not blurs: nothing here costs a frame. */
+.glow {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: min(900px, 110svh);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.glow::before,
+.glow::after {
+  position: absolute;
+  border-radius: 50%;
+  content: "";
+}
+
+.glow::before {
+  top: -22%;
+  left: -8%;
+  width: 62vw;
+  height: 62vw;
+  max-width: 900px;
+  max-height: 900px;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 26%, transparent), transparent);
+}
+
+.glow::after {
+  top: 2%;
+  right: -10%;
+  width: 58vw;
+  height: 58vw;
+  max-width: 860px;
+  max-height: 860px;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--t-req) 22%, transparent), transparent);
+}
+
+:root[data-theme="day"] .glow {
+  opacity: 0.55;
+}
+
+/* A strip of tape across the page, as on the portfolio, with the lines' names on it. It does not move (no decorative
+   loops), and it is hidden from readers: the map under it says the same. */
+.tape {
+  margin-top: clamp(28px, 5vh, 56px);
+  padding-block: 18px;
+  overflow: hidden;
+}
+
+.tape p {
+  display: flex;
+  justify-content: center;
+  gap: 0;
+  width: max-content;
+  margin: 0 0 0 50%;
+  padding: 11px 0;
+  border-block: 2px solid var(--on-hi);
+  background: var(--hi);
+  color: var(--on-hi);
+  font: 800 15px/1 var(--font-display);
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: translateX(-50%) rotate(-1.4deg);
+}
+
+.tape span {
+  display: inline-flex;
+  align-items: center;
+}
+
+.tape span::after {
+  margin-inline: 18px;
+  font-size: 13px;
+  content: "\273A";
+}
+
+/* The masthead: the promise and where to start on the left, the live scene on the right. On narrow screens the scene
+   comes straight after the promise, before where to start, so a phone sees it move in its first screen. */
 .masthead {
   display: grid;
   grid-template-columns: minmax(340px, 0.92fr) minmax(0, 1.38fr);
-  align-items: center;
-  gap: var(--sp-6) var(--sp-7);
+  grid-template-areas:
+    "copy hero"
+    "start hero";
+  grid-template-rows: auto 1fr;
+  align-items: start;
+  gap: var(--sp-5) var(--sp-7);
   min-height: min(58svh, 620px);
   padding-block: clamp(24px, 4.5vh, 48px) clamp(20px, 3vh, 36px);
 }
 
+.masthead-copy {
+  grid-area: copy;
+  align-self: end;
+}
+
+.masthead .hero-fig {
+  grid-area: hero;
+  align-self: center;
+  /* The live scene is the page's poster: it stands on the same block of ink as the buttons. */
+  box-shadow: 6px 6px 0 var(--ink);
+}
+
+.masthead-start {
+  grid-area: start;
+}
+
+/* The first ride: a short line of five named stops, the next one marked, and a button that names it. */
+.ride-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0;
+  color: var(--muted);
+  font: 500 var(--fs-meta)/1.3 var(--font-mono);
+}
+
+.ride-tag {
+  padding: 2px 7px;
+  border-radius: var(--r-chip);
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+}
+
+.ride-title {
+  margin: 6px 0 0;
+  font: 500 clamp(1.35rem, 1.9vw, 1.6rem)/1.15 var(--font-body);
+  letter-spacing: -0.01em;
+}
+
+.ride-stops {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0 6px;
+  margin: var(--sp-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The rail the stops sit on, through the middle of their dots. */
+.ride-stops::before {
+  position: absolute;
+  top: 27px;
+  left: 10%;
+  right: 10%;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--rail);
+  content: "";
+}
+
+.ride-stops a {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 0 2px 4px;
+  color: var(--ink-2);
+  text-align: center;
+  text-decoration: none;
+}
+
+.ride-code {
+  order: -1;
+  color: var(--lc-ink);
+  font: 600 var(--fs-caption)/1.2 var(--font-mono);
+}
+
+.ride-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: var(--r-round);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 3px var(--lc);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.ride-stops .seen .ride-dot {
+  background: var(--lc);
+}
+
+.ride-stops .next .ride-dot {
+  transform: scale(1.25);
+}
+
+.ride-name {
+  font: 600 13px/1.25 var(--font-body);
+}
+
+.ride-stops .next .ride-name {
+  color: var(--ink);
+}
+
+.ride-stops a:hover .ride-name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ride .cta {
+  margin-top: var(--sp-4);
+}
+
+/* The other way in, beside the button: a plain link, so the ride's button is the one thing to press. */
+.cta-alt {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 6px;
+  color: var(--ink-2);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 4px;
+}
+
+.cta-alt:hover {
+  text-decoration-color: currentColor;
+}
+
+/* Under the ride: the way into My System. */
+.mine-link {
+  margin: var(--sp-4) 0 0;
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--rule);
+  color: var(--ink-2);
+  font-size: var(--fs-ui);
+}
+
+.mine-link a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  font-weight: 700;
+}
+
+.mine-link svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* A button's time, after its words: quieter, in the number face. */
+.cta-min {
+  margin-left: 2px;
+  opacity: 0.8;
+  font: 500 var(--fs-meta)/1 var(--font-mono);
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
 .eyebrow {
   margin: 0;
-  color: var(--t-req);
-  font: 600 var(--fs-meta)/1.3 var(--font-mono);
+  color: var(--accent-ink);
+  font: 700 var(--fs-meta)/1.3 var(--font-mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
+/* The promise, in the portfolio's headline voice: heavy capitals, the first line on a block of pink, and the one word
+   that says what the course is for knocked off its line. */
 .masthead h1 {
-  margin: 0;
-  font-size: clamp(2.4rem, 3.6vw, 3.6rem);
-  font-weight: 800;
-  line-height: 0.98;
-  letter-spacing: -0.035em;
+  margin: var(--sp-3) 0 0;
+  font: 900 clamp(2rem, 3.1vw, 2.9rem)/0.98 var(--font-display), system-ui, sans-serif;
+  letter-spacing: -0.06em;
+  text-shadow: 3px 3px 0 var(--accent);
+  text-transform: uppercase;
+  text-wrap: balance;
 }
 
 .masthead h1 span {
   display: block;
-  color: var(--muted);
+  color: var(--t-req);
+  text-shadow: none;
+}
+
+.masthead h1 b {
+  display: inline-block;
+  color: var(--hi-ink);
+  font-weight: inherit;
+  transform: rotate(-4deg) translateY(0.06em);
+  transform-origin: 0 100%;
 }
 
 .lede {
@@ -664,7 +1076,7 @@ svg.stroke {
 }
 
 .li-name {
-  font: 700 15px/1.2 var(--font-display);
+  font: 700 15px/1.2 var(--font-body);
 }
 
 .line-index a:hover .li-name {
@@ -689,10 +1101,10 @@ svg.stroke {
   background: var(--lc);
 }
 
+/* The stage has a height of its own; the controls and the dot row under it add to the figure rather than squeeze it. */
 .hero-fig {
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  height: clamp(340px, 52svh, 540px);
+  grid-template-rows: auto auto;
   margin: 0;
   padding: 10px;
   border: 1px solid var(--rule);
@@ -702,6 +1114,7 @@ svg.stroke {
 
 .hero-stage {
   position: relative;
+  height: clamp(300px, 44svh, 460px);
   min-height: 0;
 }
 
@@ -720,6 +1133,80 @@ svg.stroke {
   gap: 4px 18px;
 }
 
+/* The tour: a chip a step, the story so far. The step on show is filled; the ones behind it are ticked off by weight.
+   Phones follow it on the strip's pips instead (the chips would push the ride's button out of reach). */
+.hero-tour {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0 0 2px;
+  list-style: none;
+}
+
+.hero-tour button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 0 12px 0 6px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-round);
+  color: var(--muted);
+  font: 600 var(--fs-meta)/1 var(--font-body);
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+
+.hero-tour button span {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--r-round);
+  background: var(--track);
+  color: var(--ink-2);
+  font: 700 11px/1 var(--font-mono);
+}
+
+.hero-tour button:hover,
+.hero-tour button.past {
+  color: var(--ink-2);
+}
+
+.hero-tour button:hover {
+  border-color: var(--muted);
+}
+
+.hero-tour button[aria-current] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.hero-tour button[aria-current] span {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.hero-learn {
+  margin-left: auto;
+  font: 700 var(--fs-meta)/1.2 var(--font-body);
+}
+
+.hero-learn a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+}
+
+@media (max-width: 640px) {
+  .hero-tour {
+    display: none;
+  }
+}
+
 .hero-bar .mrow {
   grid-template-columns: auto auto;
   padding: 0;
@@ -728,6 +1215,50 @@ svg.stroke {
 
 .hero-bar .mspark {
   display: none;
+}
+
+/* The first dots to know, in one row under the scene, and how to ask about a part. */
+.hero-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  width: 100%;
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule);
+  color: var(--ink-2);
+  font-size: var(--fs-meta);
+}
+
+.hero-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hero-key .dot {
+  width: 14px;
+  height: 14px;
+}
+
+.hero-tip {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+/* Phones held sideways: a smaller promise, so the scene starts in the first screen. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .masthead {
+    padding-block: 16px 20px;
+  }
+  .masthead h1 {
+    font-size: 2rem;
+  }
+  .masthead .lede {
+    margin-top: var(--sp-2);
+    font-size: 1rem;
+  }
 }
 
 /* Sections: a heading and one line saying what the section is for. */
@@ -749,14 +1280,141 @@ svg.stroke {
 
 .section-h {
   margin: 0;
-  font-size: clamp(1.9rem, 3.2vw, 2.5rem);
-  font-weight: 800;
-  letter-spacing: -0.03em;
+  font: 900 clamp(1.7rem, 3.2vw, 2.6rem)/1 var(--font-display), system-ui, sans-serif;
+  letter-spacing: -0.06em;
+  text-transform: uppercase;
+}
+
+/* A heading's number and what the section holds, over it. */
+.section-h small {
+  display: block;
+  margin-bottom: 10px;
+  color: var(--accent-ink);
+  font: 700 var(--fs-caption)/1.2 var(--font-mono);
+  letter-spacing: 0.08em;
+}
+
+/* One word of flourish in a heading, as the portfolio sets its own. */
+.section-h em {
+  display: inline-block;
+  padding-inline: 0.04em 0.1em;
+  color: var(--hi-ink);
+  font: 400 1.12em/0.9 var(--font-script), var(--font-display), cursive;
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+
+.journeys .section-h small {
+  color: var(--hi-ink);
+}
+
+.read .section-h em {
+  color: var(--accent-ink);
 }
 
 .section-sub {
   max-width: 60ch;
   margin: 0;
+  color: var(--ink-2);
+}
+
+/* The path, chapter by chapter: the order to take the lessons in, as a story with a promise per chapter. */
+.path-chapters {
+  margin-top: var(--sp-6);
+  padding-top: var(--sp-5);
+  border-top: 1px solid var(--rule);
+}
+
+.path-chapters h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.path-chapters > p {
+  max-width: 68ch;
+  margin: 6px 0 var(--sp-4);
+  color: var(--ink-2);
+  font-size: var(--fs-ui);
+}
+
+.chapters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
+  gap: 2px var(--sp-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chapters a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 14px;
+  min-height: 44px;
+  padding: 10px 8px 12px;
+  border-top: 1px solid var(--rule);
+  color: var(--ink);
+  text-decoration: none;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.chapters a:hover {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+
+.chapter-n {
+  grid-row: span 3;
+  color: var(--muted);
+  font: 700 var(--fs-meta)/1.5 var(--font-mono);
+}
+
+.chapters .here .chapter-n {
+  color: var(--accent-ink);
+}
+
+.chapter-name {
+  font: 700 var(--fs-body)/1.3 var(--font-body);
+}
+
+.chapters a:hover .chapter-name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.chapter-promise {
+  color: var(--ink-2);
+  font-size: var(--fs-ui);
+  line-height: 1.4;
+}
+
+.chapter-pips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.chapter-pips i {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--r-round);
+  box-shadow: inset 0 0 0 2px var(--lc);
+}
+
+.chapter-pips i.on {
+  background: var(--lc);
+}
+
+.chapter-pips em {
+  margin-left: 6px;
+  color: var(--muted);
+  font: 400 var(--fs-caption)/1.2 var(--font-mono);
+}
+
+.chapters .here .chapter-pips em {
   color: var(--ink-2);
 }
 
@@ -772,6 +1430,23 @@ svg.stroke {
   font-size: 17px;
   font-weight: 800;
   letter-spacing: -0.01em;
+}
+
+/* The pace, offered where a reader in a hurry looks: one line of what it does, and the choice. */
+.fast-pace {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+  margin: 0 0 var(--sp-4);
+  color: var(--ink-2);
+  font-size: var(--fs-ui);
+}
+
+.fast-pace p {
+  flex: 1 1 320px;
+  max-width: 62ch;
+  margin: 0;
 }
 
 .fast-lane ol {
@@ -833,20 +1508,60 @@ svg.stroke {
   vertical-align: 0.15em;
 }
 
-/* Journeys: one card each, the brief and its stops beside its finished design running. */
-.journey-cards {
+/* Journeys: the nine as tabs down the left; the one picked runs on the right, with what it asks and what it rides. */
+.journey-board {
   display: grid;
+  grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
   gap: var(--sp-5);
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  align-items: start;
 }
 
-.journey-card {
+.journey-list {
   display: grid;
-  grid-template-columns: minmax(300px, 0.72fr) minmax(0, 1.5fr);
-  gap: var(--sp-6);
-  padding: var(--sp-5);
+  gap: 2px;
+}
+
+.journey-tab {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--r-ctl);
+  background: none;
+  color: var(--ink-2);
+  font: 600 var(--fs-ui)/1.25 var(--font-body);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.journey-tab .code-chip {
+  --lc-ink: var(--ink);
+}
+
+.journey-tab:hover {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+
+.journey-tab[aria-selected="true"] {
+  border-color: var(--rule);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.journey-tab-seen {
+  color: var(--muted);
+  font: 500 var(--fs-caption) var(--font-mono);
+}
+
+.journey-feature {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(280px, 0.75fr);
+  gap: var(--sp-5);
+  padding: var(--sp-4);
   border: 1px solid var(--rule);
   border-radius: var(--r-sheet);
   background: var(--surface);
@@ -856,15 +1571,18 @@ svg.stroke {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  /* Another journey's words arrive as a step's do. */
+  animation: step-in var(--dur-base) var(--ease-out) both;
 }
 
 .journey-title {
   margin: 0;
-  font: 600 clamp(1.5rem, 2.2vw, 1.9rem)/1.15 var(--font-guide), Georgia, serif;
+  font: 600 clamp(1.35rem, 1.9vw, 1.7rem)/1.15 var(--font-body), system-ui, sans-serif;
   letter-spacing: -0.01em;
 }
 
 .journey-title .code-chip {
+  --lc-ink: var(--ink);
   margin-right: 6px;
 }
 
@@ -876,37 +1594,16 @@ svg.stroke {
 }
 
 .journey-sub {
-  margin: var(--sp-5) 0 var(--sp-2);
-  color: var(--ink-2);
-  font: 700 var(--fs-meta)/1.2 var(--font-body);
+  margin: var(--sp-4) 0 0;
+  color: var(--muted);
+  font: 600 var(--fs-caption)/1.2 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
-.journey-stops {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.journey-stops a {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 3px 12px 3px 4px;
-  border: 1px solid var(--rule);
-  border-radius: var(--r-round);
-  color: var(--ink);
-  font-size: var(--fs-meta);
-  text-decoration: none;
-  transition: border-color var(--dur-fast) var(--ease-out);
-}
-
-.journey-stops a:hover,
-.journey-stops .seen a {
-  border-color: var(--lc);
+.journey-rides {
+  grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr));
+  margin-top: var(--sp-3);
 }
 
 .roundel-xs {
@@ -919,11 +1616,6 @@ svg.stroke {
   background: var(--lc-ink);
   color: var(--paper);
   font: 800 12px/1 var(--font-display);
-}
-
-.journey-stop-code {
-  color: var(--lc-ink);
-  font: 600 var(--fs-caption) var(--font-mono);
 }
 
 .journey-go {
@@ -950,7 +1642,7 @@ svg.stroke {
 
 .journey-scene .sheet {
   grid-template-rows: minmax(0, 1fr);
-  height: clamp(300px, 34vw, 440px);
+  height: clamp(300px, 30vw, 420px);
   border-radius: var(--r-card);
 }
 
@@ -1226,7 +1918,7 @@ svg.stroke {
 
 .key-head h2 {
   margin: 0;
-  font: 700 var(--fs-ui)/1.2 var(--font-display);
+  font: 700 var(--fs-ui)/1.2 var(--font-body);
   letter-spacing: 0;
 }
 
@@ -1261,6 +1953,43 @@ svg.stroke {
     opacity: 0;
     transform: translateY(-4px) scale(0.97);
   }
+}
+
+/* A word that names a dot wears it (`wearing` in rich.tsx): the text is the legend. The pair never breaks apart. */
+.dot-word {
+  white-space: nowrap;
+}
+
+.dot-word .dot {
+  width: 0.82em;
+  height: 0.82em;
+  margin-right: 0.28em;
+  vertical-align: -0.04em;
+}
+
+/* Leaving (`useLeaving` in hooks.ts): whatever is taken off the screen goes in one short fade, and takes no more
+   presses. The selector is doubled so it outranks the entrance each component declares for itself. */
+[data-leaving][data-leaving] {
+  animation: leave var(--dur-exit) var(--ease-exit) both;
+  pointer-events: none;
+}
+
+@keyframes leave {
+  to {
+    opacity: 0;
+  }
+}
+
+/* The native popovers (the Key, a term, a metric) close themselves: they stay drawn for the fade, then go. */
+:is(.key-pop, .term-pop, .metric-pop)[popover] {
+  transition:
+    opacity var(--dur-exit) var(--ease-exit),
+    overlay var(--dur-exit) allow-discrete,
+    display var(--dur-exit) allow-discrete;
+}
+
+:is(.key-pop, .term-pop, .metric-pop)[popover]:not(:popover-open) {
+  opacity: 0;
 }
 
 .key-sub {
@@ -1317,7 +2046,7 @@ svg.stroke {
 
 .poster-head strong {
   display: block;
-  font: 800 18px/1.15 var(--font-display);
+  font: 800 18px/1.15 var(--font-body);
   letter-spacing: -0.01em;
 }
 
@@ -1329,7 +2058,7 @@ svg.stroke {
   font-size: var(--fs-caption);
   line-height: 1.35;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 4;
 }
 
 .roundel-lg {
@@ -1393,7 +2122,7 @@ svg.stroke {
 
 .zone-name {
   fill: var(--ink);
-  font: 800 17px var(--font-display);
+  font: 800 17px var(--font-diagram);
   letter-spacing: -0.01em;
 }
 
@@ -1452,7 +2181,7 @@ svg.stroke {
 
 .station-name {
   fill: var(--ink);
-  font: 700 14px var(--font-body);
+  font: 700 13px var(--font-diagram);
 }
 
 /* Best seen after another lesson first: a lighter ring and a quieter name. Never locked. */
@@ -1507,7 +2236,7 @@ svg.stroke {
 
 .terminal-name {
   fill: var(--ink);
-  font: 800 15px var(--font-display);
+  font: 800 15px var(--font-diagram);
 }
 
 .terminal.early .terminal-pill {
@@ -1652,7 +2381,7 @@ svg.stroke {
 
 .preview-title {
   margin: 6px 0 0;
-  font: 600 20px/1.2 var(--font-guide), Georgia, serif;
+  font: 600 20px/1.2 var(--font-body), system-ui, sans-serif;
 }
 
 .preview-scene {
@@ -1777,7 +2506,7 @@ svg.stroke {
 
 .board-name strong {
   display: block;
-  font: 800 18px/1.2 var(--font-display);
+  font: 800 18px/1.2 var(--font-body);
 }
 
 .board-count {
@@ -1845,7 +2574,7 @@ svg.stroke {
 }
 
 .stop-name {
-  font: 700 16px/1.25 var(--font-display);
+  font: 700 16px/1.25 var(--font-body);
 }
 
 .stop-meta {
@@ -1901,6 +2630,17 @@ svg.stroke {
   padding: 0 12px 0 16px;
   border-bottom: 1px solid var(--rule);
   background: var(--surface);
+}
+
+/* Who made it, in the bar: only where the bar has room to spare. */
+.bar .byline {
+  display: none;
+}
+
+@media (min-width: 1360px) and (pointer: fine) {
+  .bar .byline {
+    display: inline-flex;
+  }
 }
 
 .bar-line {
@@ -1991,6 +2731,48 @@ svg.stroke {
   gap: 2px;
 }
 
+/* A lesson's name in the bar, and under its code who it is pitched at: one, two or three marks. They hang below the
+   code, so they take no room from the name. Ink, never a dot colour. */
+.bar-head {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.bar-level {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 1px;
+  display: flex;
+  gap: 2px;
+}
+
+.bar-level i {
+  width: 7px;
+  height: 3px;
+  border-radius: 1px;
+  background: var(--rule);
+}
+
+.bar-level i:nth-child(1),
+.bar-level[data-level="intermediate"] i:nth-child(2),
+.bar-level[data-level="advanced"] i {
+  background: var(--ink-2);
+}
+
+/* The pace (guided or quick), with the controls that play the scene: the same control as a choice knob, a little shorter. */
+.dock .pace span {
+  min-height: 28px;
+  padding: 0 10px;
+}
+
+/* Where the dock has no room for it (a touch layout, a narrow window), it is chosen at the foot of the panel, under the
+   numbers. */
+.panel-pin > .pace {
+  margin-top: 10px;
+}
+
+
 /* The shell before a lesson's scenes arrive (a client navigation that wasn't fetched ahead): the same frame, empty. */
 .sk-bar {
   grid-area: bar;
@@ -2028,6 +2810,60 @@ svg.stroke {
   grid-area: dock;
   border-top: 1px solid var(--rule);
   background: var(--surface);
+}
+
+/* ---- Page to page (React's ViewTransition; `bar.tsx`). The page behind cross-fades on the two beats of every other
+   change; a lesson's name leaves and arrives in the direction of travel; a name two pages share (a station's card on
+   the map and the lesson it opens) moves from one place to the other. Presses go through to the page underneath. */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-old(root) {
+  animation: leave var(--dur-exit) var(--ease-exit) both;
+}
+
+::view-transition-new(root) {
+  animation: fade-in var(--dur-base) var(--ease-out) both;
+}
+
+::view-transition-group(*) {
+  animation-duration: var(--dur-base);
+  animation-timing-function: var(--ease-out);
+}
+
+::view-transition-old(.nav-forward) {
+  --to: -28px;
+  animation: title-out var(--dur-exit) var(--ease-exit) both;
+}
+
+::view-transition-new(.nav-forward) {
+  --from: 28px;
+  animation: title-in var(--dur-base) var(--ease-out) var(--beat) both;
+}
+
+::view-transition-old(.nav-back) {
+  --to: 28px;
+  animation: title-out var(--dur-exit) var(--ease-exit) both;
+}
+
+::view-transition-new(.nav-back) {
+  --from: -28px;
+  animation: title-in var(--dur-base) var(--ease-out) var(--beat) both;
+}
+
+@keyframes title-out {
+  to {
+    opacity: 0;
+    translate: var(--to) 0;
+  }
+}
+
+@keyframes title-in {
+  from {
+    opacity: 0;
+    translate: var(--from) 0;
+  }
 }
 
 /* The theatre holds one sheet: the beat strip along its top edge and the stage. Following a request, the flight strip
@@ -2131,6 +2967,32 @@ svg.stroke {
 
 .beat-pips i.past {
   box-shadow: inset 0 0 0 3px var(--ink-2);
+}
+
+/* A beat behind the current one is a way back to it: the same pip, with room around it to press. */
+.beat-pips button {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 28px;
+  margin: 0 -5px;
+  padding: 0;
+  border-radius: var(--r-chip);
+}
+
+.beat-pips button::before {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--r-round);
+  box-shadow: inset 0 0 0 3px var(--ink-2);
+  content: "";
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.beat-pips button:hover::before,
+.beat-pips button:focus-visible::before {
+  box-shadow: inset 0 0 0 3px var(--accent);
+  transform: scale(1.6);
 }
 
 .beat-pips i.on {
@@ -2323,9 +3185,10 @@ svg.stroke {
   text-underline-offset: 3px;
 }
 
-/* A term's definition and a metric's explainer: popovers in the Key's style, beside what opened them. */
+/* A term's definition, a metric's explainer and a station's card: popovers in the Key's style, beside what opened them. */
 .term-pop,
-.metric-pop {
+.metric-pop,
+.part-pop {
   position: fixed;
   inset: auto;
   width: min(320px, calc(100vw - 24px));
@@ -2345,7 +3208,8 @@ svg.stroke {
 }
 
 .term-pop:popover-open,
-.metric-pop:popover-open {
+.metric-pop:popover-open,
+.part-pop:popover-open {
   animation: pop-in var(--dur-base) var(--ease-out) both;
 }
 
@@ -2359,7 +3223,7 @@ svg.stroke {
 
 .term-head h2 {
   margin: 0;
-  font: 600 var(--fs-h3)/1.15 var(--font-guide), Georgia, serif;
+  font: 600 var(--fs-h3)/1.15 var(--font-body), system-ui, sans-serif;
 }
 
 .term-alias {
@@ -2399,11 +3263,241 @@ svg.stroke {
   font-size: var(--fs-meta);
 }
 
+/* A station's card: what it is, then three short rows (here, now, how to read it), then the lesson that teaches it. */
+.part-kind {
+  margin: -2px 0 6px;
+  color: var(--lc-ink, var(--muted));
+  font: 700 var(--fs-caption)/1.3 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.part-rows {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 10px;
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+}
+
+.part-rows div {
+  display: contents;
+}
+
+.part-rows dt {
+  padding-top: 2px;
+  color: var(--muted);
+  font: 700 11px/1.3 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.part-rows dd {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--fs-meta);
+  line-height: 1.4;
+}
+
+/* The lesson link: its arrow follows the last word, however the title wraps. */
+.part-learn {
+  display: block;
+  margin-top: 4px;
+  padding-block: 6px;
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}
+
+.part-learn svg {
+  display: inline;
+  width: 14px;
+  height: 14px;
+  margin-left: 4px;
+  vertical-align: -2px;
+}
+
+@media (pointer: coarse) {
+  .part-learn {
+    padding-block: 10px;
+  }
+}
+
+/* Over each station on the stage, a button for its card: clear until hovered, open or focused. */
+.part-hit {
+  position: absolute;
+  z-index: 1;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-card);
+  background: transparent;
+  cursor: help;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.part-hit:hover,
+.part-hit[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
+/* The dotted underline under a station's name: it opens the station's card, like a term in the text. */
+.node-cue {
+  fill: none;
+  stroke: color-mix(in srgb, var(--ink) 55%, transparent);
+  stroke-width: calc(1.3px / var(--k, 1) / var(--ns, 1));
+  stroke-dasharray: calc(1.5px / var(--k, 1) / var(--ns, 1)) calc(2.5px / var(--k, 1) / var(--ns, 1));
+  stroke-linecap: round;
+}
+
+/* The journeys that ride a lesson, on its Recap: one link per line. */
+.recap-rides {
+  display: grid;
+  justify-items: start;
+}
+
+.recap-rides a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  font-weight: 600;
+}
+
+@media (pointer: coarse) {
+  .recap-rides a {
+    min-height: 40px;
+  }
+}
+
+/* Where a lesson sits in the story, over its question: its chapter, and the lesson it builds on in that lesson's own
+   rule. It gives way on a short laptop screen, where a step has to fit without scrolling. */
+.before {
+  display: grid;
+  gap: 5px;
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  line-height: 1.35;
+}
+
+.before p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 1px 8px;
+  margin: 0;
+}
+
+.before-tag {
+  color: var(--lc-ink);
+  font: 700 11px/1.4 var(--font-mono);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.before a {
+  color: var(--ink-2);
+  font-weight: 700;
+  text-decoration-color: var(--rule);
+}
+
+.before a:hover {
+  text-decoration-color: currentColor;
+}
+
+.before-rule {
+  flex-basis: 100%;
+}
+
+@media (min-width: 901px) and (max-height: 799px) {
+  .before {
+    display: none;
+  }
+}
+
+/* The Recap: how the prediction and the checks went, and the next stop by the question it answers. */
+.recap-tally {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--fs-ui);
+}
+
+.up-next {
+  display: grid;
+  gap: 4px;
+  margin: 2px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+
+.up-next a {
+  color: var(--ink);
+  font: 700 var(--fs-body)/1.3 var(--font-body);
+}
+
+.up-next > span:last-child {
+  color: var(--ink-2);
+  font: 500 var(--fs-body)/1.4 var(--font-body);
+}
+
+.up-next.chapter-end a {
+  font: inherit;
+  font-weight: 700;
+}
+
+/* A journey's lessons, under its hint: where to look when stuck. The ones already seen are ticked. */
+.story-rode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  margin: 8px 0 0;
+  font-size: var(--fs-meta);
+}
+
+.story-rode span {
+  color: var(--muted);
+  font: 700 11px/1.4 var(--font-mono);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.story-rode a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+.story-rode a.seen::before {
+  margin-right: 4px;
+  color: var(--t-ok);
+  content: "\2713";
+}
+
+/* Touch layouts: the story's links (what a lesson builds on, the next stop, a journey's lessons) are words in a
+   sentence on a desktop, and 40px targets where a finger presses them. */
+@media (pointer: coarse), (max-width: 760px), (orientation: landscape) and (max-height: 520px) {
+  .before a,
+  .up-next a,
+  .story-rode a {
+    display: inline-flex;
+    align-items: center;
+    min-width: 40px;
+    min-height: 40px;
+  }
+  .before p {
+    align-items: center;
+  }
+}
+
 /* The hook: the question the lesson answers, in the guide's voice. */
 .hook {
   margin: 4px 0 -2px;
   color: var(--ink-2);
-  font: italic 500 var(--fs-h3)/1.3 var(--font-guide), Georgia, serif;
+  font: 500 18px/1.3 var(--font-body), system-ui, sans-serif;
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 
@@ -2434,7 +3528,7 @@ svg.stroke {
 .card-prompt {
   margin: 0;
   color: var(--ink);
-  font: 600 17px/1.3 var(--font-guide), Georgia, serif;
+  font: 600 17px/1.3 var(--font-body), system-ui, sans-serif;
 }
 
 .card-options {
@@ -2609,13 +3703,41 @@ svg.stroke {
   }
 }
 
+/* A beat that is waiting for the learner says so, in the colour of the one thing to press: its place on the strip and
+   the edge of its callout turn pink, and Next gives one nudge (once: never a loop). */
+.beat.waiting .beat-pips i.on {
+  box-shadow: inset 0 0 0 3px var(--accent);
+}
+
+.callout.waiting {
+  border-left-color: var(--accent);
+}
+
+/* A step's target, met: the engine saw it hold, and the strip says so with a tick in the tone of an answer. */
+.beat.met .beat-text > span::before {
+  content: "\2713\00a0";
+  color: var(--t-ok);
+  font-weight: 700;
+}
+
+.shell:has(.beat.waiting) .dock .btn-next {
+  animation: nudge var(--dur-switch) var(--ease-out);
+}
+
+@keyframes nudge {
+  40% {
+    transform: scale(1.06);
+  }
+}
+
 /* The Recap: the lesson's rule in the guide's voice, the claim in numbers. */
 .rule {
   margin: 2px 0 0;
   padding: 2px 0 2px 14px;
   border-left: 3px solid var(--lc);
   color: var(--ink);
-  font: italic 500 var(--fs-h3)/1.3 var(--font-guide), Georgia, serif;
+  font: 600 var(--fs-h3)/1.3 var(--font-body), system-ui, sans-serif;
+  letter-spacing: -0.015em;
   text-wrap: balance;
 }
 
@@ -2857,10 +3979,20 @@ svg.stroke {
   color: var(--on-good);
 }
 
+/* A step's words arrive on the second beat of the switch, after the stage has begun to move (the first beat is the
+   old step's: it is gone at once, so the panel is never two steps deep). */
 .step {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  animation: step-in var(--dur-base) var(--ease-out) var(--beat) both;
+}
+
+/* What takes a place in the panel after the step is on screen (the prediction, the Recap's cards, the list to watch)
+   arrives the way the step did, rather than cutting in. */
+.card.predict,
+.takeaways,
+.watch {
   animation: step-in var(--dur-base) var(--ease-out) both;
 }
 
@@ -2873,8 +4005,8 @@ svg.stroke {
 
 .step-title {
   margin: 2px 0 0;
-  font: 600 var(--fs-step)/1.15 var(--font-guide), Georgia, serif;
-  letter-spacing: -0.01em;
+  font: 700 var(--fs-step)/1.15 var(--font-body), system-ui, sans-serif;
+  letter-spacing: -0.025em;
 }
 
 .step-text {
@@ -2944,11 +4076,46 @@ svg.stroke {
 
 .takeaways dt {
   color: var(--lc-ink);
-  font: 600 17px/1.2 var(--font-guide), Georgia, serif;
+  font: 600 17px/1.2 var(--font-body), system-ui, sans-serif;
 }
 
 .takeaways dd {
   margin: 4px 0 0;
+  color: var(--ink-2);
+  font-size: var(--fs-body);
+  line-height: 1.5;
+}
+
+/* Go deeper: past the lesson, for a reader who wants it. A plain disclosure, closed for a first meeting and open at
+   the quick pace. */
+.deeper {
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-card);
+}
+
+.deeper summary {
+  width: fit-content;
+  color: var(--ink);
+  font: 700 var(--fs-ui) var(--font-body);
+  cursor: pointer;
+}
+
+.deeper dl {
+  display: grid;
+  gap: 12px;
+  margin: 10px 0 0;
+}
+
+.deeper dt {
+  color: var(--lc-ink);
+  font: 700 11px/1.4 var(--font-mono);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.deeper dd {
+  margin: 3px 0 0;
   color: var(--ink-2);
   font-size: var(--fs-body);
   line-height: 1.5;
@@ -2982,7 +4149,9 @@ svg.stroke {
   padding-top: 0;
   padding-bottom: 4px;
   color: var(--muted);
-  font: 600 var(--fs-caption)/1.15 var(--font-body);
+  /* A touch under the caption size, so a two-word step name keeps to one line in the reading face. */
+  font: 600 11px/1.15 var(--font-body);
+  letter-spacing: -0.01em;
   white-space: normal;
   vertical-align: bottom;
 }
@@ -3261,6 +4430,8 @@ svg.stroke {
    the accent ring follow one beat (120 ms) later. */
 .link-g {
   animation: fade-in var(--dur-base) var(--ease-out) var(--beat) both;
+  /* A rail steps back from the narration's focus with its stations and its traffic (stage.tsx smooths the dots). */
+  transition: opacity var(--dur-base) var(--ease-linear);
 }
 
 .link-g.leaving {
@@ -3363,8 +4534,21 @@ svg.stroke {
   stroke-linecap: round;
 }
 
+/* A station's place is written by the stage itself while a layout changes (`pose` in stage.tsx), on the same clock as
+   its rails and the canvas: no transition on transform here, or the two would run apart. */
 .node-pos {
-  transition: transform var(--dur-switch) var(--ease-out), opacity var(--dur-base) var(--ease-linear);
+  transition: opacity var(--dur-base) var(--ease-linear);
+}
+
+/* While the stations glide, what is pinned to a rail's middle steps aside and comes back where the rail lands. */
+.link-label,
+.cut-mark,
+.break-mark {
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.stage[data-moving] :is(.link-label, .cut-mark, .break-mark, .callout) {
+  opacity: 0;
 }
 
 .node {
@@ -3520,21 +4704,21 @@ svg.stroke {
 /* Stage text stays at its CSS size: the SVG scales by --k (px per unit) and each station by --ns. */
 .node-label {
   fill: var(--ink);
-  font-family: var(--font-body), system-ui, sans-serif;
+  font-family: var(--font-diagram), system-ui, sans-serif;
   font-weight: 700;
   font-size: calc(var(--label-px) / var(--k, 1) / var(--ns, 1));
 }
 
 .node-sub {
   fill: var(--muted);
-  font-family: var(--font-mono), ui-monospace, monospace;
+  font-family: var(--font-diagram-mono), ui-monospace, monospace;
   font-weight: 500;
   font-size: calc(var(--sub-px) / var(--k, 1) / var(--ns, 1));
 }
 
 .link-label {
   fill: var(--muted);
-  font-family: var(--font-mono), ui-monospace, monospace;
+  font-family: var(--font-diagram-mono), ui-monospace, monospace;
   font-weight: 500;
   font-size: calc(var(--sub-px) / var(--k, 1));
 }
@@ -3676,7 +4860,7 @@ svg.stroke {
 
 .badge text {
   fill: var(--paper);
-  font-family: var(--font-mono), ui-monospace, monospace;
+  font-family: var(--font-diagram-mono), ui-monospace, monospace;
   font-weight: 700;
   font-size: calc(var(--badge-px) / var(--k, 1) / var(--ns, 1));
   letter-spacing: 0.04em;
@@ -3803,7 +4987,7 @@ svg.stroke {
 .stepper-ctl button {
   width: 36px;
   height: 36px;
-  font: 700 18px/1 var(--font-display);
+  font: 700 18px/1 var(--font-body);
 }
 
 .stepper-ctl button:disabled {
@@ -3976,8 +5160,9 @@ svg.stroke {
 
 .glossary h1 {
   margin: 12px 0 0;
-  font: 600 clamp(2rem, 4.4vw, 3rem)/1.08 var(--font-guide), Georgia, serif;
-  letter-spacing: -0.01em;
+  font: 900 clamp(1.7rem, 4vw, 2.9rem)/1 var(--font-display), system-ui, sans-serif;
+  letter-spacing: -0.06em;
+  text-transform: uppercase;
 }
 
 .glossary .lede {
@@ -4001,7 +5186,7 @@ svg.stroke {
 }
 
 .glossary-list dt {
-  font: 600 var(--fs-h3)/1.2 var(--font-guide), Georgia, serif;
+  font: 600 var(--fs-h3)/1.2 var(--font-body), system-ui, sans-serif;
 }
 
 .glossary-alias {
@@ -4032,8 +5217,9 @@ svg.stroke {
 
 .progress h1 {
   margin: 12px 0 0;
-  font: 600 clamp(2rem, 4.4vw, 3rem)/1.08 var(--font-guide), Georgia, serif;
-  letter-spacing: -0.01em;
+  font: 900 clamp(1.7rem, 4vw, 2.9rem)/1 var(--font-display), system-ui, sans-serif;
+  letter-spacing: -0.06em;
+  text-transform: uppercase;
 }
 
 .progress .lede {
@@ -4080,7 +5266,7 @@ svg.stroke {
 
 .progress-h2 {
   margin: var(--sp-7) 0 var(--sp-3);
-  font: 600 var(--fs-h3)/1.2 var(--font-guide), Georgia, serif;
+  font: 600 var(--fs-h3)/1.2 var(--font-body), system-ui, sans-serif;
 }
 
 .progress-lines,
@@ -4108,7 +5294,7 @@ svg.stroke {
 }
 
 .progress-line-name {
-  font: 700 15px/1.2 var(--font-display);
+  font: 700 15px/1.2 var(--font-body);
 }
 
 .progress-line-nums {
@@ -4172,9 +5358,10 @@ svg.stroke {
 
 .lost h1 {
   margin: 12px 0;
-  font-size: clamp(2rem, 5vw, 3.4rem);
-  font-weight: 800;
-  letter-spacing: -0.03em;
+  font: 900 clamp(1.7rem, 4.4vw, 3.2rem)/1 var(--font-display), system-ui, sans-serif;
+  letter-spacing: -0.06em;
+  text-shadow: 3px 3px 0 var(--accent);
+  text-transform: uppercase;
 }
 
 /* ------------------------------------------------------------------ responsive */
@@ -4213,13 +5400,22 @@ svg.stroke {
   }
   .masthead {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "copy"
+      "hero"
+      "start";
+    grid-template-rows: none;
     min-height: 0;
   }
-  .hero-fig {
-    height: clamp(320px, 56svh, 520px);
+  .hero-stage {
+    height: clamp(300px, 50svh, 480px);
   }
-  .journey-card {
+  .journey-board,
+  .journey-feature {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .journey-list {
+    order: 2;
   }
 }
 
@@ -4230,13 +5426,72 @@ svg.stroke {
     height: auto;
   }
   .hero-stage {
-    height: min(400px, calc(100vw + 24px));
+    height: min(360px, calc(100vw - 8px));
+  }
+  .hero-tip {
+    margin-left: 0;
+  }
+  /* Phones keep the scene, its controls and the dots; the numbers wait for the lessons. */
+  .hero-bar .mlist {
+    display: none;
+  }
+  .masthead .lede {
+    font-size: 1rem;
+  }
+  /* A tighter promise, so the scene and the ride's button stay within reach of the first screen. */
+  .masthead {
+    row-gap: var(--sp-4);
+    padding-top: 20px;
+  }
+  .masthead .eyebrow {
+    font-size: 12px;
+    letter-spacing: 0.04em;
+  }
+  .masthead h1 {
+    font-size: 30px;
+  }
+  /* The ride's button comes before its stops, which run down the page as a short list. */
+  .ride {
+    display: flex;
+    flex-direction: column;
+  }
+  .ride .cta {
+    order: 1;
+    margin-top: var(--sp-3);
+  }
+  .ride-stops {
+    order: 2;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    margin-top: var(--sp-3);
+  }
+  .ride-stops::before {
+    top: 14px;
+    bottom: 14px;
+    left: 18px;
+    right: auto;
+    width: 3px;
+    height: auto;
+  }
+  .ride-stops a {
+    grid-template-columns: 36px auto minmax(0, 1fr);
+    justify-items: start;
+    align-items: center;
+    column-gap: 8px;
+    text-align: left;
+    padding: 0;
+  }
+  .ride-dot {
+    justify-self: center;
+  }
+  .ride-code {
+    order: 0;
   }
   .line-index {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .journey-card {
-    padding: var(--sp-4);
+  .journey-feature {
+    padding: var(--sp-3);
   }
   .journey-scene .sheet {
     height: 460px;
@@ -4423,19 +5678,78 @@ svg.stroke {
     padding: 6px;
   }
   .site-nav a {
+    justify-content: center;
+    min-width: 40px;
     padding: 0 var(--sp-2);
-    font-size: var(--fs-ui);
+    font-size: 12px;
+  }
+  .site-foot {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+  .foot-links span {
+    flex-basis: 100%;
+    margin-left: 0;
   }
 }
 
-/* A narrow phone: four links and the brand's name don't fit one row, so the brand keeps only its mark (its link is still
-   named "System Lab home"). */
+/* The header has no room for the credit on a small screen: the line over the promise carries it there instead. */
+.eyebrow-by {
+  display: none;
+  color: var(--hi-ink);
+  text-decoration: none;
+}
+
+@media (max-width: 760px) {
+  .site-head .byline,
+  .eyebrow-wide {
+    display: none;
+  }
+  .eyebrow-by {
+    display: inline;
+  }
+}
+
+/* A narrow phone: the links and the brand's name don't fit one row, so the brand keeps only its mark (its link is still
+   named "System Lab home"), and the glossary is reached from the footer and from every term. */
+@media (max-width: 520px) {
+  .site-nav .nav-wide {
+    display: none;
+  }
+}
+
 @media (max-width: 440px) {
+  .site-head {
+    gap: var(--sp-2);
+  }
   .site-head .brand-name {
     display: none;
   }
+  .site-nav {
+    gap: 0;
+  }
   .site-nav a {
-    padding: 0 var(--sp-2);
+    padding: 0 5px;
+    font-size: 11px;
+    letter-spacing: 0.03em;
+  }
+  .theme-switch {
+    width: 40px;
+  }
+}
+
+/* Words for the narrowest phones: the dock's paused beat says "Next" there, which it also does, rather than a cut-off
+   "Continue". */
+.at-narrow {
+  display: none;
+}
+
+@media (max-width: 380px) {
+  .at-narrow {
+    display: inline;
+  }
+  .not-narrow {
+    display: none;
   }
 }
 
@@ -4574,9 +5888,11 @@ svg.stroke {
     min-height: 40px;
   }
   .toggle,
+  .deeper summary,
   .story-hint summary {
     min-height: 40px;
   }
+  .deeper summary,
   .story-hint summary {
     display: flex;
     align-items: center;
@@ -4608,4 +5924,703 @@ svg.stroke {
     animation: none !important;
     transition: none !important;
   }
+  /* The rule above does not reach a page-to-page transition's own layers. */
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* ------------------------------------------------------------------ my system */
+
+/* The gallery: a promise, the systems kept here, and the systems to start from as a list of rides. */
+.my-head {
+  padding-block: clamp(24px, 5vh, 56px) var(--sp-4);
+}
+
+.my-head h1 {
+  margin: 0;
+  font: 900 clamp(1.8rem, 3.4vw, 3rem)/1 var(--font-display), system-ui, sans-serif;
+  letter-spacing: -0.06em;
+  text-shadow: 3px 3px 0 var(--accent);
+  text-transform: uppercase;
+}
+
+/* My System's headings sit under its own headline: a size down from the home page's. */
+.my-saved .section-h,
+.my-describe .section-h,
+.my-start .section-h {
+  font-size: clamp(1.25rem, 2vw, 1.6rem);
+}
+
+.my-bad {
+  color: var(--t-bad);
+}
+
+.my-saved,
+.my-start {
+  margin-top: var(--sp-6);
+}
+
+.my-saved ul,
+.tpl-list {
+  display: grid;
+  gap: 0;
+  margin: var(--sp-4) 0 0;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+  list-style: none;
+}
+
+.my-saved li {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  border-bottom: 1px solid var(--rule);
+}
+
+.my-saved-open {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-height: 56px;
+  padding: 8px 4px;
+  color: var(--ink);
+  text-align: left;
+}
+
+.my-saved-open strong {
+  font: 700 17px/1.2 var(--font-body);
+}
+
+.my-saved-open span {
+  color: var(--muted);
+  font: 500 var(--fs-meta)/1.3 var(--font-mono);
+}
+
+.tpl-list {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr));
+  column-gap: var(--sp-6);
+}
+
+.tpl-list li {
+  border-bottom: 1px solid var(--rule);
+}
+
+.tpl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "name arrow"
+    "shape arrow"
+    "line arrow";
+  align-items: center;
+  gap: 2px var(--sp-4);
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 4px;
+  color: var(--ink);
+  text-align: left;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.tpl:hover {
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+}
+
+.tpl-name {
+  grid-area: name;
+  font: 600 1.25rem/1.2 var(--font-body);
+}
+
+.tpl-shape {
+  grid-area: shape;
+  color: var(--t-req);
+  font: 500 var(--fs-meta)/1.35 var(--font-mono);
+}
+
+.tpl-line {
+  grid-area: line;
+  color: var(--ink-2);
+  font-size: var(--fs-ui);
+  line-height: 1.45;
+}
+
+.tpl svg {
+  grid-area: arrow;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+
+/* The workspace: the bar's back button and actions, and the panel's tabs and editor. */
+.bar-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.bar-actions .key-btn {
+  margin-left: 0;
+}
+
+/* The builder's bar keeps its way back on every screen (phones hide a lesson's line of stops there). */
+.system .bar-line {
+  display: flex;
+}
+
+.sys-back {
+  border: 0;
+  background: var(--ink);
+  color: var(--paper);
+  cursor: pointer;
+}
+
+.sys-back svg {
+  width: 16px;
+  height: 16px;
+}
+
+@media (pointer: coarse) {
+  .sys-back {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+.key-btn.on {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.sys-title input {
+  width: 100%;
+  min-height: 40px;
+  margin: 2px 0 6px;
+  padding: 4px 0;
+  border: 0;
+  border-bottom: 1px dashed var(--rule);
+  background: none;
+  color: var(--ink);
+  font: 500 22px/1.2 var(--font-body);
+}
+
+.sys-title input:focus-visible {
+  border-bottom-color: var(--accent);
+  outline: none;
+}
+
+.sys-issues {
+  margin-bottom: var(--sp-3);
+  padding: 10px 12px;
+  border-left: 3px solid var(--bad);
+  background: color-mix(in srgb, var(--bad) 7%, transparent);
+  font-size: var(--fs-meta);
+}
+
+.sys-issues-h {
+  margin: 0 0 4px;
+  font-weight: 700;
+}
+
+.sys-issues ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.sys-parts {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+  list-style: none;
+}
+
+.sys-part {
+  border-bottom: 1px solid var(--rule);
+}
+
+.sys-part-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "name kind"
+    "sum sum";
+  gap: 2px 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 2px;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.sys-part-head:hover .sys-part-name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.sys-part-name {
+  grid-area: name;
+  font: 700 var(--fs-ui)/1.25 var(--font-body);
+}
+
+.sys-part-kind {
+  grid-area: kind;
+  color: var(--muted);
+  font: 600 var(--fs-caption)/1.25 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.sys-part-sum {
+  grid-area: sum;
+  color: var(--ink-2);
+  font: 500 var(--fs-meta)/1.3 var(--font-mono);
+}
+
+.sys-part-body {
+  display: grid;
+  gap: 10px;
+  padding: 4px 2px 14px;
+}
+
+.sys-field {
+  display: grid;
+  gap: 4px;
+  font: 700 var(--fs-ui)/1.2 var(--font-body);
+}
+
+.sys-field input[type="text"],
+.sys-number input {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-ctl);
+  background: var(--surface);
+  color: var(--ink);
+  font: 500 var(--fs-body) var(--font-body);
+}
+
+.sys-number {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.sys-number-in {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font: 500 var(--fs-meta) var(--font-mono);
+}
+
+.sys-number input {
+  width: 92px;
+  font-family: var(--font-mono);
+}
+
+.sys-warn {
+  margin: 0 0 10px;
+  color: var(--t-warn);
+  font-size: var(--fs-meta);
+}
+
+.sys-sends {
+  display: grid;
+  gap: 6px;
+}
+
+.sys-sends-label {
+  font: 700 var(--fs-ui)/1.2 var(--font-body);
+}
+
+.sys-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sys-chip {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-ctl);
+  background: var(--surface);
+  color: var(--ink-2);
+  font: 600 var(--fs-meta) var(--font-body);
+  cursor: pointer;
+}
+
+.sys-chip[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.sys-remove {
+  justify-self: start;
+  min-height: 36px;
+  padding: 0 2px;
+  color: var(--t-bad);
+  font: 600 var(--fs-meta) var(--font-body);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.sys-add {
+  margin-top: var(--sp-3);
+}
+
+.sys-add-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.sys-menu {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sys-menu button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-ctl);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.sys-menu button:hover {
+  border-color: var(--ink-2);
+}
+
+.sys-menu strong {
+  font: 700 var(--fs-ui)/1.2 var(--font-body);
+}
+
+.sys-menu span {
+  color: var(--muted);
+  font-size: var(--fs-caption);
+  line-height: 1.3;
+}
+
+.sys-targets {
+  display: grid;
+  gap: 8px;
+  margin: var(--sp-4) 0 0;
+  padding: 10px 0 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.sys-targets legend {
+  padding: 0;
+  color: var(--muted);
+  font: 600 var(--fs-caption)/1.2 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Trying a change: what is being changed, and the two ways out. */
+.sys-trying {
+  margin-bottom: var(--sp-3);
+  padding: 10px 12px;
+  border-left: 3px solid var(--good);
+  background: color-mix(in srgb, var(--good) 8%, transparent);
+  font-size: var(--fs-meta);
+}
+
+.sys-trying p {
+  margin: 0;
+}
+
+.sys-trying-go {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.sys-trying-go .btn-primary {
+  height: 40px;
+  font-size: var(--fs-ui);
+}
+
+.sys-compare .seg {
+  margin-top: var(--sp-3);
+}
+
+/* What breaks: the parts worst first, each verdict a word on a tone, with the fix and a way to try it. */
+.sys-blast {
+  display: grid;
+  gap: 0;
+  margin: var(--sp-3) 0 0;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+  list-style: none;
+}
+
+.sys-blast li {
+  padding: 10px 0 12px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.sys-blast-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  font: 700 var(--fs-ui)/1.3 var(--font-body);
+}
+
+.sys-verdict {
+  padding: 2px 6px;
+  border-radius: var(--r-chip);
+  font: 600 var(--fs-caption)/1.3 var(--font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.v-spof .sys-verdict {
+  background: var(--bad);
+  color: var(--on-bad);
+}
+
+.v-hurts .sys-verdict {
+  background: var(--warn);
+  color: var(--on-warn);
+}
+
+.v-slower .sys-verdict {
+  border: 1px solid var(--rule);
+  color: var(--t-warn);
+}
+
+.v-fine .sys-verdict {
+  border: 1px solid var(--rule);
+  color: var(--t-ok);
+}
+
+.sys-blast-text,
+.sys-blast-fix {
+  margin: 4px 0 0;
+  color: var(--ink-2);
+  font-size: var(--fs-meta);
+  line-height: 1.45;
+}
+
+.sys-blast-fix {
+  color: var(--ink);
+}
+
+.sys-blast-fix::before {
+  content: "Fix: ";
+  font-weight: 700;
+}
+
+.sys-blast-go {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.sys-blast-go .btn[aria-pressed="true"] {
+  border-color: var(--bad);
+  color: var(--t-bad);
+}
+
+/* Faults, under the tabs: a menu of parts to crash or slow down, and a surge of traffic. */
+.sys-faults {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 var(--sp-3);
+}
+
+/* The fault menu: a native select, with the bolt beside it. */
+.sys-crash {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 4px 0 10px;
+  border: 1px solid color-mix(in srgb, var(--t-bad) 45%, var(--rule));
+  border-radius: var(--r-ctl);
+  color: var(--t-bad);
+}
+
+.sys-crash svg {
+  width: 14px;
+  height: 14px;
+}
+
+.sys-crash select {
+  max-width: 13em;
+  height: 38px;
+  border: 0;
+  background: none;
+  color: var(--t-bad);
+  font: 600 var(--fs-ui) var(--font-body);
+}
+
+.part-edit {
+  margin-top: 10px;
+}
+
+@media (pointer: coarse) {
+  .sys-chip,
+  .sys-remove {
+    min-height: 40px;
+  }
+}
+
+/* Phones: the bar keeps the way back and the actions; the system's name is the panel's heading. */
+@media (max-width: 640px) {
+  .system .bar-title {
+    display: none;
+  }
+  .system .bar-actions {
+    gap: 4px;
+  }
+  .system .bar-actions .key-btn {
+    padding: 0 10px;
+  }
+  .sys-crash {
+    flex: 1;
+  }
+  .sys-crash select {
+    flex: 1;
+    max-width: none;
+  }
+}
+
+/* Describe yours: a box for arrows or a file's text, and what it reads as. */
+.my-describe {
+  margin-top: var(--sp-6);
+}
+
+.my-import {
+  display: grid;
+  gap: var(--sp-3);
+  margin-top: var(--sp-3);
+}
+
+.my-import-label {
+  max-width: 62em;
+  color: var(--ink-2);
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+}
+
+.my-import code {
+  padding: 1px 4px;
+  border-radius: var(--r-chip);
+  background: var(--surface);
+  font: 500 0.92em var(--font-mono);
+}
+
+.my-import textarea {
+  width: 100%;
+  min-height: 8.5em;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  color: var(--ink);
+  font: 500 var(--fs-ui)/1.6 var(--font-mono);
+  resize: vertical;
+}
+
+.my-import textarea:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.my-import-go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+}
+
+.my-import-go .btn-primary:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.my-import-file {
+  position: relative;
+  min-height: 48px;
+  cursor: pointer;
+}
+
+.my-import-file input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.my-import-file:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.my-import-format {
+  color: var(--muted);
+  font: 500 var(--fs-meta) var(--font-mono);
+}
+
+.my-import-errors {
+  margin: 0;
+  padding: 10px 12px 10px 30px;
+  border-left: 3px solid var(--bad);
+  background: color-mix(in srgb, var(--bad) 7%, transparent);
+  color: var(--ink);
+  font-size: var(--fs-meta);
+}
+
+/* What an import changed to make it run, above the parts until it's read. */
+.sys-read {
+  margin-bottom: var(--sp-3);
+  padding: 10px 12px;
+  border-left: 3px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  font-size: var(--fs-meta);
+}
+
+.sys-read-h {
+  margin: 0 0 4px;
+  font-weight: 700;
+}
+
+.sys-read ul {
+  margin: 0 0 8px;
+  padding-left: 18px;
+}
+
+.sys-kind select {
+  min-height: 40px;
+  padding: 0 8px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-ctl);
+  background: var(--surface);
+  color: var(--ink);
+  font: 500 var(--fs-ui) var(--font-body);
 }

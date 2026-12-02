@@ -106,6 +106,11 @@ const quorums: LessonScene = {
     rule: "Write and read quorums must overlap.",
     interview: "Say: “With N replicas, W + R > N gives read-your-writes; W = R = majority survives one failure in three.”",
   },
+  deeper: {
+    numbers: "With three replicas, two and two is the usual setting: one slow or dead replica changes nothing. With five, three and three survives two. A request is as slow as the slowest replica it must wait for.",
+    production: "Stores expose it per request (Cassandra's ONE, QUORUM, ALL). Read repair and background sync bring lagging replicas up to date. Leader-based systems such as etcd use a majority for every write instead.",
+    leaves: "Writes here never conflict. With two writers on one key, overlapping quorums still need a rule for which write wins: timestamps, which trust clocks, or versions the client must merge.",
+  },
 };
 
 export default quorums;

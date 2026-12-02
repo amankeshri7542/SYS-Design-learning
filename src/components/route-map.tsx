@@ -5,6 +5,9 @@ import { useEffect, useId, useMemo, useRef, useState, type FocusEvent, type Poin
 import { COURSE, LEVELS, STORIES, isReady, lessonsOn, lineOf, liveLines, nextFor, prerequisitesOf } from "@/lib/lessons";
 import type { LessonMeta, Level, Line, LineId } from "@/lib/lessons/types";
 import { tagsOf } from "@/lib/lessons/words";
+import { DUR, HOLD } from "@/lib/motion";
+import { FORWARD, OPEN } from "./bar";
+import { useLeaving, useReducedMotion } from "./hooks";
 import { StationPreview, type PreviewSpot } from "./station-preview";
 import { useVisited } from "./visited";
 
@@ -65,13 +68,24 @@ export function mapGeometry(): MapGeometry {
   return { width: x + END, height: journeyY + 44, bands, rows, journeys, journeyY };
 }
 
-/** A station name in one or two lines of about 16 characters. */
-function split(name: string): string[] {
-  if (name.length <= 16) return [name];
-  const mid = name.length / 2;
-  let best = -1;
-  for (let i = 0; i < name.length; i++) if (name[i] === " " && (best < 0 || Math.abs(i - mid) < Math.abs(best - mid))) best = i;
-  return best < 0 ? [name] : [name.slice(0, best), name.slice(best + 1)];
+/**
+ * A station's name in up to three lines of at most 16 characters, so neighbours 120 px apart never touch. A title too
+ * long for that shows the part before its colon ("L4 vs L7"); the link and the station's card carry it whole.
+ */
+export function split(name: string, max = 16): string[] {
+  const wrap = (text: string) => {
+    const out: string[] = [];
+    let line = "";
+    for (const w of text.split(" ")) {
+      if (line && `${line} ${w}`.length > max) {
+        out.push(line);
+        line = w;
+      } else line = line ? `${line} ${w}` : w;
+    }
+    return line ? [...out, line] : out;
+  };
+  const lines = wrap(name);
+  return lines.length > 3 && name.includes(": ") ? wrap(name.slice(0, name.indexOf(": "))) : lines;
 }
 
 /** A journey's dashed route through its stops to its terminal: smooth curves that leave and arrive level. */
@@ -107,6 +121,9 @@ function RoutePoster({ visited, next }: { visited: Set<string>; next?: LessonMet
   const g = useMemo(mapGeometry, []);
   const posterRef = useRef<HTMLDivElement>(null);
   const [preview, setPreview] = useState<{ meta: LessonMeta; spot: PreviewSpot } | null>(null);
+  // A card stays a moment after the pointer has gone, to leave.
+  const reduced = useReducedMotion();
+  const previews = useLeaving(preview, preview?.meta.slug, reduced ? 0 : DUR.exit);
   const [journey, setJourney] = useState<string | null>(null);
   const [peek, setPeek] = useState<string | null>(null);
   const timer = useRef(0);
@@ -157,7 +174,7 @@ function RoutePoster({ visited, next }: { visited: Set<string>; next?: LessonMet
   const handlers = (meta: LessonMeta, journeySlug?: string) => ({
     onPointerEnter: (e: PointerEvent) => {
       if (journeySlug) setPeek(journeySlug);
-      if (e.pointerType === "mouse") show(meta, e.currentTarget, 140);
+      if (e.pointerType === "mouse") show(meta, e.currentTarget, HOLD.preview);
     },
     onPointerLeave: () => {
       if (journeySlug) setPeek(null);
@@ -232,6 +249,7 @@ function RoutePoster({ visited, next }: { visited: Set<string>; next?: LessonMet
                   <Link
                     key={meta.slug}
                     href={`/learn/${meta.slug}`}
+                    transitionTypes={OPEN}
                     className={`station${seen ? " seen" : ""}${ready ? "" : " early"}${here ? " next" : ""}`}
                     aria-label={stationName(meta, seen, ready, here)}
                     {...handlers(meta)}
@@ -251,7 +269,7 @@ function RoutePoster({ visited, next }: { visited: Set<string>; next?: LessonMet
                     <circle cx={x} cy={y} r="11" className="station-dot" />
                     {seen && <path d={`M${x - 4.5} ${y}l3 3 6-6.5`} className="station-check" />}
                     {split(meta.title).map((part, k) => (
-                      <text key={k} x={x} y={y + 32 + k * 17} textAnchor="middle" className="station-name">
+                      <text key={k} x={x} y={y + 31 + k * 16} textAnchor="middle" className="station-name">
                         {part}
                       </text>
                     ))}
@@ -272,6 +290,7 @@ function RoutePoster({ visited, next }: { visited: Set<string>; next?: LessonMet
                 {on && route.map((p) => <circle key={p.meta.slug} cx={p.x} cy={p.y} r="17" className="journey-stop" />)}
                 <Link
                   href={`/learn/${j.meta.slug}`}
+                  transitionTypes={OPEN}
                   className={`terminal${seen ? " seen" : ""}${ready ? "" : " early"}`}
                   aria-label={stationName(j.meta, seen, ready, false)}
                   {...handlers(j.meta, j.meta.slug)}
@@ -303,7 +322,9 @@ function RoutePoster({ visited, next }: { visited: Set<string>; next?: LessonMet
           ))}
         </div>
       </div>
-      {preview && <StationPreview key={preview.meta.slug} meta={preview.meta} spot={preview.spot} ready={isReady(preview.meta.slug, visited)} />}
+      {previews.map((p) => (
+        <StationPreview key={p.key} meta={p.value.meta} spot={p.value.spot} ready={isReady(p.value.meta.slug, visited)} leaving={p.leaving} />
+      ))}
     </div>
   );
 }
@@ -394,7 +415,7 @@ function RouteBoard({ visited, next }: { visited: Set<string>; next?: LessonMeta
                     const here = next?.slug === e.slug;
                     return (
                       <li key={e.slug}>
-                        <Link href={`/learn/${e.slug}`} className={`${visited.has(e.slug) ? "seen" : ""}${ready ? "" : " early"}`}>
+                        <Link href={`/learn/${e.slug}`} transitionTypes={FORWARD} className={`${visited.has(e.slug) ? "seen" : ""}${ready ? "" : " early"}`}>
                           <span className="stop-dot" aria-hidden="true" />
                           <span className="stop-code">{e.code}</span>
                           <span className="stop-text">
@@ -422,8 +443,7 @@ function RouteBoard({ visited, next }: { visited: Set<string>; next?: LessonMeta
 
 /** The route: the poster on wide screens, the board on narrow ones (CSS picks). Both read the visited list once. */
 export function RouteMap() {
-  const { visited } = useVisited();
-  const last = [...visited].pop() ?? null;
+  const { visited, last } = useVisited();
   const next = nextFor(last, visited) ?? nextFor(null, visited);
   return (
     <>

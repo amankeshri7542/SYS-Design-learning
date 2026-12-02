@@ -128,6 +128,55 @@ test("a step switch is two beats of one timing family", async ({ page }) => {
   expect(all.some((a) => a.name === "node-in" && a.delay === 120)).toBe(true);
 });
 
+test("a layout changes on one clock: mid-glide, every rail still ends on its stations", async ({ page }) => {
+  await page.goto("/learn/read-replicas");
+  const stage = page.locator(".theatre .stage");
+  await expect(stage).not.toHaveAttribute("data-intro", { timeout: 4000 });
+  // Where each station is drawn, and where each rail starts and ends, in the stage's own units.
+  const read = () =>
+    page.evaluate(() => {
+      const at = new Map<string, [number, number]>();
+      for (const g of document.querySelectorAll<SVGGElement>(".theatre .stage-svg [data-node]")) {
+        const m = /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(g.style.transform);
+        if (m) at.set(g.dataset.node!, [Number(m[1]), Number(m[2])]);
+      }
+      const off: number[] = [];
+      for (const g of document.querySelectorAll<SVGGElement>(".theatre .stage-svg [data-link]")) {
+        const [a, b] = g.dataset.link!.split("~").map((id) => at.get(id));
+        const d = g.querySelector("path")?.getAttribute("d") ?? "";
+        const n = (d.match(/-?[\d.]+/g) ?? []).map(Number);
+        if (!a || !b || n.length < 8) continue;
+        off.push(Math.hypot(n[0] - a[0], n[1] - a[1]), Math.hypot(n[6] - b[0], n[7] - b[1]));
+      }
+      return { moving: document.querySelector(".theatre .stage")!.hasAttribute("data-moving"), at: [...at], worst: Math.max(0, ...off) };
+    });
+  const before = await read();
+  expect(before.moving).toBe(false);
+  await page.getByRole("tab").nth(1).click();
+  await page.waitForTimeout(120);
+  const mid = await read();
+  expect(mid.moving, "the stations are gliding").toBe(true);
+  // Rails are written to a tenth of a unit, so they sit on their stations to within that.
+  expect(mid.worst, "furthest a rail's end is from its station, mid-glide").toBeLessThan(0.2);
+  await expect(stage).not.toHaveAttribute("data-moving", { timeout: 2000 });
+  const after = await read();
+  expect(after.worst).toBeLessThan(0.2);
+  // It was a glide, not a cut: a station that moved was part of the way there.
+  const moved = after.at.filter(([id, to]) => {
+    const from = new Map(before.at).get(id);
+    return from && Math.hypot(to[0] - from[0], to[1] - from[1]) > 4;
+  });
+  expect(moved.length, "a station moved between the steps").toBeGreaterThan(0);
+  for (const [id, to] of moved) {
+    const from = new Map(before.at).get(id)!;
+    const now = new Map(mid.at).get(id)!;
+    const whole = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const done = Math.hypot(now[0] - from[0], now[1] - from[1]);
+    expect(done, `${id} is under way`).toBeGreaterThan(whole * 0.05);
+    expect(done, `${id} has not landed`).toBeLessThan(whole * 0.999);
+  }
+});
+
 test("parts a step takes away leave instead of vanishing", async ({ page }) => {
   await page.goto("/learn/caching");
   await page.getByRole("tab").nth(1).click();
@@ -157,6 +206,56 @@ test("the scene builds in along the flow once, and the next lesson builds only w
   await expect(page).toHaveURL(/health-checks$/);
   await expect(page.locator(".theatre .stage")).toHaveAttribute("data-intro", "");
   await expect(page.locator(".theatre .node.known").first()).toBeAttached();
+});
+
+/** The animations of a page-to-page transition, once one is running: `layer animation duration+delay`. */
+const pageTransition = async (page: Page) =>
+  (
+    await page.waitForFunction(
+      () => {
+        const all = document
+          .getAnimations()
+          .filter((a) => (a.effect as KeyframeEffect).pseudoElement?.startsWith("::view-transition"))
+          .map((a) => {
+            const t = a.effect!.getTiming();
+            return `${(a.effect as KeyframeEffect).pseudoElement} ${(a as CSSAnimation).animationName} ${t.duration}+${t.delay}`;
+          });
+        return all.length ? all : null;
+      },
+      null,
+      { polling: "raf", timeout: 8000 },
+    )
+  ).jsonValue();
+
+test("lesson to lesson: the name leaves and arrives on the two beats while the page cross-fades", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  await page.goto("/learn/load-balancing");
+  await expect(page.locator(".theatre .stage")).not.toHaveAttribute("data-intro", { timeout: 4000 });
+  await page.getByRole("link", { name: /Next lesson/ }).click();
+  const forward = await pageTransition(page);
+  expect(forward).toContain("::view-transition-old(stop) title-out 160+0");
+  expect(forward).toContain("::view-transition-new(stop) title-in 240+120");
+  expect(forward).toContain("::view-transition-old(root) leave 160+0");
+  await expect(page).toHaveURL(/health-checks$/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Health checks");
+  // The page stays live under the transition: its stage is there to press as soon as it lands.
+  await expect(page.locator('.theatre .stage:not([data-mode="auto"])')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("map to lesson: a station's card hands its name to the lesson's bar", async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 1440) <= 900, "the poster is for wide screens");
+  await page.goto("/");
+  await page.locator(".route-poster").scrollIntoViewIfNeeded();
+  await page.locator('.station[href="/learn/cdn"]').hover();
+  await expect(page.locator(".preview .preview-title")).toHaveText("Content delivery networks");
+  await page.locator('.station[href="/learn/cdn"]').click();
+  const open = await pageTransition(page);
+  // One thing, moving: the shared name's own layer animates from the card to the bar.
+  expect((open ?? []).some((a) => a.startsWith("::view-transition-group(stop) "))).toBe(true);
+  await expect(page).toHaveURL(/cdn$/);
 });
 
 test("R2: an open breaker slides its pill to open and breaks the payments rail", async ({ page }) => {

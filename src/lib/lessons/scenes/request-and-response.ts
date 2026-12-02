@@ -39,6 +39,7 @@ const requestAndResponse: LessonScene = {
           term: "request",
         },
         { id: "idle", when: { wait: 0 }, text: "Count Server's part: 20 ms of work. Its workers sit empty most of the time.", focus: { nodes: ["app"], sockets: true } },
+        { id: "card", when: { wait: 0 }, text: "Tap Server's name: a card says what it is and how to read it.", focus: { nodes: ["app"] } },
         {
           id: "response",
           when: { metric: M.wire(), is: ">", value: 0 },
@@ -78,6 +79,14 @@ const requestAndResponse: LessonScene = {
         { id: "closer", when: { wait: 0 }, text: "Drag Distance to 10 ms: the same server, in the user's own city.", focus: { knob: "away" } },
         { id: "flip", when: { wait: 600 }, text: "Now drag Server time to 100 ms. Working outweighs travel.", focus: { knob: "work" } },
       ],
+      tryIt: {
+        text: "get Typical response under 50 ms. Which knob gets you there?",
+        knob: "away",
+        goal: [{ metric: M.p50(), is: "<", value: 50 }],
+        met: "Target met: a typical response in {p50:2}. Distance was most of the cost.",
+        solution: { away: 5, work: 10 },
+        miss: { away: 80, work: 5 },
+      },
       headline: {
         metric: "Typical response",
         sentence: "In your scene: {wire:2} travelling and {work:2} working, so a typical answer takes {p50:2}.",

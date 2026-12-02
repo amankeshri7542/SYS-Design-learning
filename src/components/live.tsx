@@ -4,7 +4,9 @@ import { Suspense, lazy, useEffect, useRef, useState, type CSSProperties } from 
 import { Sim } from "@/lib/sim/engine/core";
 import { betterIs, changeSize, formatChange, formatClock, formatDiff, formatMetric, formatTarget, measure, toneOf, type MetricId, type MetricSpec } from "@/lib/sim/metrics";
 import { stepGrid } from "@/lib/lessons/beats";
+import { HOLD, TAU } from "@/lib/motion";
 import { record } from "@/lib/record";
+import { open, rebuild, type Input } from "@/lib/sim/replay";
 import type { SceneSpec } from "@/lib/sim/types";
 import { useMode, useReducedMotion, useVisible } from "./hooks";
 import type { DrawFn } from "./stage";
@@ -50,13 +52,18 @@ export function useLiveSims(
   const warm = opts.warm ?? specs[0]?.warmMs ?? 0;
 
   const sims = useRef<{ list: Sim[]; epoch: number } | null>(null);
+  /** Everything done to these worlds from outside, with its moment: what going back in time runs again (`sim/replay.ts`). */
+  const inputs = useRef<Input[]>([]);
   if (!sims.current || sims.current.epoch !== epoch || sims.current.list.length !== specs.length) {
-    const list = specs.map((s) => new Sim(s));
-    if (opts.hold) for (const s of list) s.hold();
-    if (warm) for (const s of list) s.step(warm);
-    sims.current = { list, epoch };
+    sims.current = { list: open(specs, { hold: !!opts.hold, warm }), epoch };
+    inputs.current = [];
   }
   const list = sims.current.list;
+  /** Do something to every world, and remember it: the traffic let go, a fault fired. */
+  const act = (run: Input["run"]) => {
+    run(list);
+    inputs.current.push({ t: list[0].t, run });
+  };
 
   const applied = useRef(specs);
   useEffect(() => {
@@ -79,15 +86,14 @@ export function useLiveSims(
     if (reduced) {
       // A still frame is a settled scene: nothing is held back from it.
       const still = specs[0]?.stillMs ?? STILL;
-      for (const s of list) {
-        s.start();
-        s.step(still);
-      }
+      act((ss) => ss.forEach((s) => s.start()));
+      for (const s of list) s.step(still);
       setTick((t) => t + 1);
     } else setPlaying(true);
   }, [visible, reduced, list]);
 
   const drawRef = useRef<DrawFn | null>(null);
+  const slow = useRef<{ until: number; speed: number } | null>(null);
   const loop = useRef({ playing, speed, stepUntil: 0, list, onFrame: opts.onFrame, onGrid: opts.onGrid });
   loop.current = { ...loop.current, playing, speed, list, onFrame: opts.onFrame, onGrid: opts.onGrid };
   const timeScale = specs[0]?.timeScale ?? 0.1;
@@ -113,6 +119,11 @@ export function useLiveSims(
           setTick((t) => t + 1);
         }
         L.onFrame?.(L.list, dt * L.speed);
+        // A slower second look ends where the first look had got to: the scene picks its speed up again.
+        if (slow.current && L.list[0].t >= slow.current.until) {
+          setSpeed(slow.current.speed);
+          slow.current = null;
+        }
       }
       drawRef.current?.(dt);
       if (running && now - lastTick > 90) {
@@ -144,9 +155,13 @@ export function useLiveSims(
     setPlaying(!reduced);
     started.current = true;
   };
+  /** One press of Step: a moment of the scene, played. Under reduced motion the same moment passes without motion. */
   const step = () => {
     setPlaying(false);
-    loop.current.stepUntil = performance.now() + 700;
+    if (reduced) {
+      stepGrid(list, HOLD.step * timeScale * loop.current.speed, loop.current.onGrid);
+      setTick((t) => t + 1);
+    } else loop.current.stepUntil = performance.now() + HOLD.step;
   };
   const toggle = () => setPlaying((p) => !p);
   const refresh = () => setTick((t) => t + 1);
@@ -167,8 +182,21 @@ export function useLiveSims(
     return held;
   };
   /** Let every world's clients send, from now (both worlds together, so the comparison stays fair). */
-  const start = () => {
-    for (const s of list) s.start();
+  const start = () => act((ss) => ss.forEach((s) => s.start()));
+  /**
+   * Go back: the worlds as they stood at `t`, when only the first `keep` inputs had happened. They are built again and
+   * run to that moment (with the scenes as they are set now), in the same list, so whoever holds it sees them change.
+   */
+  const rewindTo = (t: number, keep: number) => {
+    inputs.current.length = Math.min(inputs.current.length, keep);
+    list.splice(0, list.length, ...rebuild(specs, { hold: !!opts.hold, warm }, inputs.current, t));
+    setTick((x) => x + 1);
+  };
+  /** Play at half speed until the worlds reach `until` (where they had got to), then at the speed they had. */
+  const replaySlow = (until: number) => {
+    slow.current = { until, speed: slow.current?.speed ?? loop.current.speed };
+    setSpeed(0.5);
+    if (!reduced) setPlaying(true);
   };
 
   return {
@@ -188,6 +216,10 @@ export function useLiveSims(
     play,
     advance,
     start,
+    act,
+    inputs,
+    rewindTo,
+    replaySlow,
     rootRef,
     drawRef,
     clock: formatClock(timeScale, speed),
@@ -243,7 +275,7 @@ export function Clock({ live }: { live: Live }) {
 }
 
 /** "target ≤ 400 ms" under a response-time label, or any metric that has a target of its own. */
-function Target({ m, sloMs }: { m: MetricSpec; sloMs: number }) {
+export function Target({ m, sloMs }: { m: MetricSpec; sloMs: number }) {
   const t = formatTarget(m, sloMs);
   return t ? <small className="target">{t}</small> : null;
 }
@@ -267,31 +299,48 @@ function useCues() {
   };
 }
 
-/** Smooths a stream of values so numbers glide instead of flickering at 11 updates a second. */
-function useSmoothed() {
-  const prev = useRef<Map<string, number>>(new Map());
+/**
+ * Smooths a stream of values so numbers glide instead of flickering at 11 updates a second. The glide runs on the
+ * clock, not on how often the table happens to render, and it finishes: while a number is still short of its value the
+ * table draws again by itself, so a scene paused on a beat settles on the number the beat quotes.
+ */
+export function useSmoothed() {
+  /** What the last drawing showed, and when: read while rendering, written only once it is on screen. */
+  const shown = useRef({ at: 0, values: new Map<string, number>() });
+  const [, redraw] = useState(0);
+  const now = performance.now();
+  const w = 1 - Math.exp(-Math.min(250, now - shown.current.at) / TAU.number);
+  const values = new Map<string, number>();
+  let short = false;
+  useEffect(() => {
+    shown.current = { at: now, values };
+    if (!short) return;
+    const t = setTimeout(() => redraw((n) => n + 1), 100);
+    return () => clearTimeout(t);
+  });
   return (key: string, v: number | null, m: MetricSpec) => {
-    if (v === null) {
-      prev.current.delete(key);
-      return null;
-    }
+    if (v === null) return null;
     if (m.id === "queue" || m.id === "servers" || m.id === "conflicts" || m.id === "inRotation" || m.id === "unsynced") return v;
-    const p = prev.current.get(key);
+    const p = shown.current.values.get(key);
     // Glide toward the value, and land on it once the gap is too small to show (a share easing to 0 reaches 0).
-    const step = p === undefined ? v : p + (v - p) * 0.35;
+    const step = p === undefined ? v : p + (v - p) * w;
     const next = Math.abs(step - v) < 1e-4 * Math.max(1, Math.abs(v)) ? v : step;
-    prev.current.set(key, next);
+    values.set(key, next);
+    if (next !== v) short = true;
     return next;
   };
 }
 
-function useHistory(sim: Sim, metrics: MetricSpec[], values: (number | null)[]) {
+export function useHistory(sim: Sim, metrics: MetricSpec[], values: (number | null)[]) {
   const history = useRef<Record<string, number[]>>({});
   const lastPush = useRef(-1);
+  const world = useRef(sim);
   useEffect(() => {
-    if (sim.t < lastPush.current) {
+    // Another world (a step switch) or an earlier moment (a restart) starts the lines again: they never mix two worlds.
+    if (sim.t < lastPush.current || world.current !== sim) {
       history.current = {};
       lastPush.current = -1;
+      world.current = sim;
     }
     if (sim.t - lastPush.current < 50) return;
     lastPush.current = sim.t;
@@ -304,28 +353,6 @@ function useHistory(sim: Sim, metrics: MetricSpec[], values: (number | null)[]) 
   return history.current;
 }
 
-/** Compact list of live metrics with sparklines (hero and capstone). */
-export function MetricList({ metrics, sim }: { metrics: MetricSpec[]; sim: Sim }) {
-  const smooth = useSmoothed();
-  const values = metrics.map((m) => smooth(m.label, measure(sim, m), m));
-  const history = useHistory(sim, metrics, values);
-  return (
-    <dl className="mlist">
-      {metrics.map((m, i) => (
-        <div key={m.label} className={`mrow tone-${toneOf(m, values[i], sim.spec.sloMs)}`}>
-          <dt title={m.hint}>
-            {m.label}
-            <Target m={m} sloMs={sim.spec.sloMs} />
-          </dt>
-          <dd className="num">{formatMetric(m, values[i])}</dd>
-          <dd className="mspark">
-            <Spark data={history[m.label] ?? []} />
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
 
 export interface Column {
   label: string;
@@ -529,9 +556,12 @@ export function MetricSummary({ metric, columns, verdict, onOpen }: { metric: Me
   );
 }
 
-function Spark({ data }: { data: number[] }) {
+/** A line's height holds still while its tallest point slides out of view: the scale steps down in halves, not by the frame. */
+const steady = (peak: number) => 2 ** Math.ceil(Math.log2(Math.max(peak, 1e-9) * 1.1));
+
+export function Spark({ data }: { data: number[] }) {
   if (data.length < 2) return <svg className="spark" viewBox="0 0 60 18" aria-hidden="true" />;
-  const max = Math.max(...data, 1e-9) * 1.1;
+  const max = steady(Math.max(...data));
   const pts = data.map((d, i) => `${((i / (HISTORY - 1)) * 60).toFixed(1)},${(17 - (d / max) * 15).toFixed(1)}`).join(" ");
   return (
     <svg className="spark" viewBox="0 0 60 18" aria-hidden="true">

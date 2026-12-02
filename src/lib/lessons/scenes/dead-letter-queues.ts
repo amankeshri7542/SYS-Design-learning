@@ -147,6 +147,11 @@ const deadLetters: LessonScene = {
     seen: "Amazon SQS redrive policies, RabbitMQ dead-letter exchanges, Kafka retry and DLQ topics.",
     rule: "Cap the tries, set the rest aside.",
   },
+  deeper: {
+    numbers: "Three to five tries is the usual cap, spaced seconds to minutes apart so a brief outage can pass. A healthy dead-letter queue is empty: alert on its first message, not its hundredth.",
+    production: "A dead letter keeps the job, the error and the number of tries. Once the bug is fixed, a redrive puts them back on the main queue. Ordered queues must choose: block the line, or skip and repair later.",
+    leaves: "One job here is poison and the rest are fine. When a dependency is down every job fails, and a cap alone would move the whole queue to dead letters: pause the consumer instead.",
+  },
 };
 
 export default deadLetters;

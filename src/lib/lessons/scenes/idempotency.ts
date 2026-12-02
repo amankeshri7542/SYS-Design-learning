@@ -113,6 +113,11 @@ const idempotency: LessonScene = {
     seen: "Stripe's Idempotency-Key header, PayPal request ids, AWS client tokens.",
     rule: "Same key, same result.",
   },
+  deeper: {
+    numbers: "Keys are kept for as long as a client might retry: commonly 24 hours. A random UUID per operation never collides in practice. Storing one costs a small row per write.",
+    production: "The client makes the key once per user action and reuses it on every retry. The server records key and result in the same transaction as the effect, and answers a repeat that arrives mid-flight with “in progress”.",
+    leaves: "One ledger checks the key here. Across several services each needs its own check, and a repeat with the same key but a different amount should be refused, which this scene never sends.",
+  },
 };
 
 export default idempotency;

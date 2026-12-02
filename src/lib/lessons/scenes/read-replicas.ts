@@ -132,6 +132,11 @@ const replicas: LessonScene = {
     seen: "PostgreSQL and MySQL replicas, Amazon Aurora readers, MongoDB secondaries.",
     rule: "Spread the reads; accept a little lag.",
   },
+  deeper: {
+    numbers: "Lag inside one region is usually milliseconds; under heavy writes or across regions it stretches to seconds. Most applications read far more than they write, often ten to one or more, which is why replicas pay off.",
+    production: "One primary takes writes, replicas take reads. A user's own reads go to the primary for a moment after they save, so they see what they wrote. A replica also stands ready to replace a failed primary.",
+    leaves: "Lag here is one fixed delay you set. Real lag jumps when a replica falls behind a burst of writes or a long query, and a replica can be minutes stale while passing every health check.",
+  },
 };
 
 export default replicas;

@@ -3,24 +3,27 @@
 import Link from "next/link";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { Focus } from "@/lib/lessons/beats";
-import { beatsOf, buildSteps, defaultsOf, headlineOf, isChoice, type FigureDef, type Knob, type Lesson, type PageNav, type RangeKnob, type Values } from "@/lib/lessons/types";
+import { beatsOf, buildSteps, defaultsOf, forLevel, headlineOf, isChoice, type FigureDef, type Knob, type Lesson, type PageNav, type RangeKnob, type Values } from "@/lib/lessons/types";
 import type { Sim } from "@/lib/sim/engine";
 import type { MetricSpec } from "@/lib/sim/metrics";
-import { BeatStrip, PredictCard, useBeats } from "./beats";
+import { BACK, BarLine, BarTitle, FORWARD } from "./bar";
+import { PredictCard, useBeats } from "./beats";
+import { BeatStrip } from "./strip";
 import { record, secondsOpen } from "@/lib/record";
 import { useFollow } from "./follow";
-import { useTouch } from "./hooks";
+import { useSlimDock, useTouch } from "./hooks";
+import { useVisited } from "./visited";
 import { KeyPopover } from "./key";
+import { PaceSwitch, usePace, type Pace } from "./pace";
 import { ArrowIcon, BoltIcon, Clock, Compare, MetricSummary, Transport, useLiveSims } from "./live";
 import { Shell, usePlayerKeys } from "./shell";
 import { Stage } from "./stage";
 import { Rich, TermChips, TermProvider } from "./term";
 
-// The Recap's checks and the reduced-motion list load the first time one shows.
+// The Recap and the reduced-motion list load the first time one shows.
 const cards = () => import("./cards");
-const CheckCard = lazy(() => cards().then((m) => ({ default: m.CheckCard })));
+const Recap = lazy(() => cards().then((m) => ({ default: m.Recap })));
 const WatchList = lazy(() => cards().then((m) => ({ default: m.WatchList })));
-const FeelCard = lazy(() => cards().then((m) => ({ default: m.FeelCard })));
 // So does the strip that follows one request.
 const FlightStrip = lazy(() => import("./flight").then((m) => ({ default: m.FlightStrip })));
 
@@ -38,7 +41,9 @@ const TONE: Record<FigureDef["tone"], string> = {
  * Each step walks through its beats: the parts first, then what to watch, each pointed at on the stage. Next brings on
  * the next beat (or lets a paused one go), and moves to the next step once the beats are done.
  */
-export function LessonPlayer({ lesson, nav }: { lesson: Lesson; nav: PageNav }) {
+export function LessonPlayer({ lesson: told, nav }: { lesson: Lesson; nav: PageNav }) {
+  // As its level reads it: a beginner lesson leaves a statistic's name out of what a number means.
+  const lesson = useMemo(() => forLevel(told), [told]);
   const slug = lesson.slug;
   const figs = lesson.figures;
   const { line, prev, next } = nav;
@@ -51,7 +56,8 @@ export function LessonPlayer({ lesson, nav }: { lesson: Lesson; nav: PageNav }) 
   const shownRef = useRef(shown);
   shownRef.current = shown;
 
-  const beats = useBeats(lesson, step);
+  const [pace, setPace] = usePace();
+  const beats = useBeats(lesson, step, pace === "quick");
   const follow = useFollow();
   const followRef = useRef(follow);
   followRef.current = follow;
@@ -65,6 +71,7 @@ export function LessonPlayer({ lesson, nav }: { lesson: Lesson; nav: PageNav }) 
   );
   const live = useLiveSims(specs, { warm, hold: beats.hold, onGrid });
   const fig = figs[shown];
+  const explain = useMemo(() => ({ lesson: lesson.slug, learn: nav.learn, figs, step: shown }), [lesson.slug, nav.learn, figs, shown]);
   const sim = live.sims[shown];
   const go = (s: number) => setStep(Math.max(0, Math.min(last, s)));
   // The learning record: each step left for another, and the Recap reached.
@@ -80,10 +87,18 @@ export function LessonPlayer({ lesson, nav }: { lesson: Lesson; nav: PageNav }) 
   // The same fault (matched by id) hits every step's world, so the comparison stays fair.
   const runFault = (id: string, on: boolean) => {
     record("fault", { id, on });
-    figs.forEach((f, j) => f.actions?.find((x) => x.id === id)?.run(live.sims[j], on));
+    // Through the worlds' own log of inputs, so going back in time can fire it again at its moment.
+    live.act((sims) => figs.forEach((f, j) => f.actions?.find((x) => x.id === id)?.run(sims[j], on)));
     live.refresh();
   };
-  const b = beats.bind(live, { run: runFault, isOn });
+  const b = beats.bind(live, { run: runFault, isOn }, values);
+  // A change of pace tells the lesson again from its first moment: a scene half told one way can't be finished the other.
+  const choosePace = (p: Pace) => {
+    if (p === pace) return;
+    record("pace", { to: p });
+    setPace(p);
+    live.restart();
+  };
   const narrated = useMemo(() => figs.some((f) => beatsOf(f).length), [figs]);
 
   const toggle = () => {
@@ -97,21 +112,41 @@ export function LessonPlayer({ lesson, nav }: { lesson: Lesson; nav: PageNav }) 
     if (b.next() === "step") go(step + 1);
   };
   const flight = follow.view();
+  /** The speed the scene had before a request was followed, to give back when the following ends. */
+  const followed = useRef<number | null>(null);
+  const unfollow = () => {
+    follow.stop();
+    if (followed.current !== null) live.setSpeed(followed.current);
+    followed.current = null;
+    live.refresh();
+  };
+  // Its request answered and its strip gone, the following is over: the button lets go by itself.
+  const over = follow.active && follow.over;
+  useEffect(() => {
+    if (over) unfollow();
+  });
   const toggleFollow = () => {
-    if (follow.active) return follow.stop(), live.refresh();
+    if (follow.active) return unfollow();
     const client = fig.trace?.client ?? sim.list.find((n) => n.spec.client)?.spec.id;
     if (!client) return;
-    follow.begin(sim, client);
+    const ready = follow.begin(sim, client);
     record("trace");
     follow.holdResult(live.reduced);
-    // Reduced motion: run on to the end of the request's life and show it whole, on one still frame.
-    if (live.reduced) live.advance(() => follow.look(sim), 20000);
+    // One request is easier to follow at half speed: the scene slows while it is followed, and picks up after.
+    if (!live.reduced && live.speed > 0.5) {
+      followed.current = live.speed;
+      live.setSpeed(0.5);
+    }
+    // Reduced motion: run on to the end of the request's life and show it whole, on one still frame (once the tracker
+    // has loaded, the first time).
+    if (live.reduced) ready.then(() => follow.active && (live.advance(() => follow.look(sim), 20000), live.refresh()));
     else live.play();
     live.refresh();
   };
   // A beat that says "follow one" starts following, once, as it fires (not when it is shown again). Not on touch
   // layouts: there the flight strip would cover the strip that carries the beats, so the beat invites the tap instead.
   const touch = useTouch();
+  const slim = useSlimDock();
   const followCue = b.beat?.follow && b.announce && !touch ? `${step}:${b.beat.id}` : null;
   const toggleRef = useRef(toggleFollow);
   toggleRef.current = toggleFollow;
@@ -175,35 +210,19 @@ export function LessonPlayer({ lesson, nav }: { lesson: Lesson; nav: PageNav }) 
         rootRef={live.rootRef as React.Ref<HTMLDivElement>}
         bar={
           <>
-            <nav className="bar-line" aria-label={`${line.name} line`}>
-              <Link href="/#route" className="roundel-sm" aria-label="Route map" title={`${line.name} line · route map`}>
-                {line.letter}
-              </Link>
-              <ol className="bar-stops">
-                {nav.stations.map((s) => (
-                  <li key={s.slug}>
-                    <Link href={`/learn/${s.slug}`} aria-current={s.slug === slug ? "page" : undefined} title={s.title}>
-                      {s.code}
-                    </Link>
-                  </li>
-                ))}
-              </ol>
-            </nav>
-            <h1 className="bar-title" title={lesson.why}>
-              <span className="bar-code">{lesson.code}</span>
-              <span className="bar-name">{lesson.title}</span>
-            </h1>
+            <BarLine nav={nav} />
+            <BarTitle nav={nav} why={lesson.why} />
             <KeyPopover dots={fig.key ?? lesson.dots} />
             <span className="bar-arrows">
               {prev ? (
-                <Link href={`/learn/${prev.slug}`} className="icon-link" aria-label={`Previous lesson: ${prev.title}`} title={`${prev.code} ${prev.title}`}>
+                <Link href={`/learn/${prev.slug}`} className="icon-link" aria-label={`Previous lesson: ${prev.title}`} title={`${prev.code} ${prev.title}`} transitionTypes={BACK}>
                   <ArrowIcon dir="left" />
                 </Link>
               ) : (
                 <span />
               )}
               {next && (
-                <Link href={`/learn/${next.slug}`} className="icon-link" aria-label={`Next lesson: ${next.title}`} title={`${next.code} ${next.title}`}>
+                <Link href={`/learn/${next.slug}`} className="icon-link" aria-label={`Next lesson: ${next.title}`} title={`${next.code} ${next.title}`} transitionTypes={FORWARD}>
                   <ArrowIcon />
                 </Link>
               )}
@@ -221,6 +240,7 @@ export function LessonPlayer({ lesson, nav }: { lesson: Lesson; nav: PageNav }) 
             beat={narrated ? (step < last ? b.beat : null) : undefined}
             announce={b.announce}
             clock={<Clock live={live} />}
+            onReplay={touch ? undefined : b.replay}
           />
         }
         stage={
@@ -235,12 +255,13 @@ export function LessonPlayer({ lesson, nav }: { lesson: Lesson; nav: PageNav }) 
             focus={focus}
             callout={step < last && b.beat ? { id: `${step}:${b.beat.id}`, text: b.beat.text, waiting: b.beat.waiting } : null}
             follow={flight?.id ?? null}
+            explain={explain}
           />
         }
         flight={
           flight && (
             <Suspense fallback={null}>
-              <FlightStrip v={flight} onClose={() => (follow.stop(), live.refresh())} />
+              <FlightStrip v={flight} onClose={unfollow} />
             </Suspense>
           )
         }
@@ -273,6 +294,7 @@ export function LessonPlayer({ lesson, nav }: { lesson: Lesson; nav: PageNav }) 
             <div id="step-panel" role="tabpanel" aria-labelledby={`tab-${step}`} className="step" key={step}>
               {step < last ? (
                 <>
+                  {step === 0 && (nav.before || nav.chapter) && <Before from={nav.before} chapter={nav.chapter} level={lesson.level} />}
                   {step === 0 && lesson.hook && (
                     <p className="hook">
                       <Rich text={lesson.hook} />
@@ -328,16 +350,38 @@ export function LessonPlayer({ lesson, nav }: { lesson: Lesson; nav: PageNav }) 
                   )}
                 </>
               ) : (
-                <Recap lesson={lesson} claim={b.claim} onWrong={(f) => b.show(f, 6000)} />
+                <Suspense fallback={null}>
+                  <Recap
+                    lesson={lesson}
+                    claim={b.claim}
+                    rides={nav.rides}
+                    next={next}
+                    after={nav.after}
+                    chapter={nav.chapter}
+                    predicted={b.predict && b.predict.answer != null ? b.predict.answer === b.predict.def.answer : undefined}
+                    deep={pace === "quick"}
+                    tried={b.tried}
+                    onWrong={(f) => b.show(f, 6000)}
+                  />
+                </Suspense>
               )}
             </div>
           </>
         }
-        pinned={<Compare metrics={metrics} verdict={verdict} columns={columns} spot={focus?.metric} why={b.why} />}
+        pinned={
+          <>
+            <Compare metrics={metrics} verdict={verdict} columns={columns} spot={focus?.metric} why={b.why} />
+            {/* Where the dock has no room for the pace (a phone, a narrow window) it is chosen here, under the numbers:
+                above them it would push the table a tap on the headline number brings into view back out of it. */}
+            {slim && <PaceSwitch pace={pace} name="pace-panel" onChange={choosePace} />}
+          </>
+        }
         dock={
           <>
             <Transport live={{ ...live, toggle, step: step1 }} />
             <Clock live={live} />
+            {/* How the lesson is told sits with how it plays, where the dock has room for it (else it is in the panel). */}
+            {!slim && <PaceSwitch pace={pace} onChange={choosePace} />}
             <button
               type="button"
               className={`btn btn-follow${follow.active ? " on" : ""}`}
@@ -349,6 +393,12 @@ export function LessonPlayer({ lesson, nav }: { lesson: Lesson; nav: PageNav }) 
               <FollowIcon />
               <span className="when-wide">Follow one</span>
             </button>
+            {b.again && !touch && (
+              <button type="button" className="btn btn-again" onClick={b.again} title="Watch the break again, at half speed">
+                <AgainIcon />
+                <span>Again, slower</span>
+              </button>
+            )}
             <span className="dock-fill" />
             <span className="dock-progress" aria-hidden="true">
               {[...figs, null].map((_, i) => (
@@ -366,7 +416,7 @@ export function LessonPlayer({ lesson, nav }: { lesson: Lesson; nav: PageNav }) 
                 <NextLabel b={b} breakLabel={breakLabel} next={nextLabel} />
               </button>
             ) : next ? (
-              <Link href={`/learn/${next.slug}`} className="btn-primary btn-next" onClick={() => record("next", { to: next.slug })}>
+              <Link href={`/learn/${next.slug}`} className="btn-primary btn-next" transitionTypes={FORWARD} onClick={() => record("next", { to: next.slug })}>
                 <span className="btn-next-label">
                   <span className="when-wide">Next stop: </span>
                   {next.code} {next.title}
@@ -386,6 +436,44 @@ export function LessonPlayer({ lesson, nav }: { lesson: Lesson; nav: PageNav }) 
   );
 }
 
+/**
+ * Where this lesson sits in the story, over its question: its chapter and place in it, and the lesson it builds on
+ * (or the stop before), in that lesson's own rule, so each stop begins where another ended. Until that lesson has been
+ * seen it reads as advice, not as memory.
+ */
+function Before({ from, chapter, level }: { from?: PageNav["before"]; chapter?: PageNav["chapter"]; level: Lesson["level"] }) {
+  const { visited, ready } = useVisited();
+  const seen = !ready || !from || visited.has(from.slug);
+  return (
+    <div className="before">
+      {chapter && (
+        <p>
+          <span className="before-tag">
+            Chapter {chapter.n} · stop {chapter.at} of {chapter.stops} · {level}
+          </span>
+          <span>{chapter.name}</span>
+        </p>
+      )}
+      {from && (
+        <p>
+          <span className="before-tag">{!from.required ? "Last stop" : seen ? "Builds on" : "Best after"}</span>
+          <Link href={`/learn/${from.slug}`} transitionTypes={BACK}>
+            {from.code} {from.title}
+          </Link>
+          <span className="before-rule">{from.rule}</span>
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Back round to an earlier moment. */
+const AgainIcon = () => (
+  <svg viewBox="0 0 16 16" aria-hidden="true" className="stroke">
+    <path d="M3 8a5 5 0 1 0 1.6-3.7M3 2.6v2.6h2.6" />
+  </svg>
+);
+
 /** What Next does now: let a paused beat go, cause the break, skip the guess, bring on a beat, or go to the next step. */
 function NextLabel({ b, breakLabel, next }: { b: ReturnType<ReturnType<typeof useBeats>["bind"]>; breakLabel?: string; next: string }) {
   if (breakLabel)
@@ -395,7 +483,13 @@ function NextLabel({ b, breakLabel, next }: { b: ReturnType<ReturnType<typeof us
         <span className="btn-next-label">{breakLabel}</span>
       </>
     );
-  const text = b.waiting === "beat" ? "Continue" : b.waiting === "ask" ? <>Skip<span className="when-wide"> the guess</span></> : !b.done ? "Next" : null;
+  const text =
+    b.waiting === "beat" ? (
+      <>
+        <span className="not-narrow">Continue</span>
+        <span className="at-narrow">Next</span>
+      </>
+    ) : b.waiting === "ask" ? <>Skip<span className="when-wide"> the guess</span></> : !b.done ? "Next" : null;
   return (
     <>
       <span className="btn-next-label">
@@ -436,7 +530,8 @@ function useTightTabs() {
       const numbers = [...row.querySelectorAll(".tab-n")].map((n) => n.getBoundingClientRect().width);
       const rs = getComputedStyle(row);
       const need = names.reduce((sum, w, i) => sum + w + numbers[i] + pad, (names.length - 1) * parseFloat(rs.columnGap));
-      setTight(need > row.clientWidth - parseFloat(rs.paddingLeft) - parseFloat(rs.paddingRight) + 0.05);
+      // Half a pixel short counts as not fitting: a tab squeezed by any fraction wraps its name out of sight.
+      setTight(need > row.clientWidth - parseFloat(rs.paddingLeft) - parseFloat(rs.paddingRight) - 0.5);
     };
     // The row's width, and each name's (the web font arriving widens them without resizing the row).
     const ro = new ResizeObserver(check);
@@ -448,50 +543,6 @@ function useTightTabs() {
 }
 
 /** The lesson in one rule, the why, the claim in numbers, a check or two, and where it is used. */
-function Recap({ lesson, claim, onWrong }: { lesson: Lesson; claim: string | null; onWrong: (f: Focus) => void }) {
-  // Read once, as the Recap opens: a sentence whose numbers flicker is hard to read.
-  const [sentence] = useState(claim);
-  const t = lesson.takeaways;
-  return (
-    <>
-      <h2 className="step-title">What to remember</h2>
-      {t.rule && <p className="rule">{t.rule}</p>}
-      <p className="step-text recap-why">{lesson.why}</p>
-      {sentence && (
-        <p className="step-text in-numbers">
-          <span className="card-eyebrow">In numbers</span> <Rich text={sentence} />
-        </p>
-      )}
-      <Suspense fallback={null}>
-        {lesson.checks?.map((c, i) => <CheckCard key={c.prompt} c={c} n={i + 1} onWrong={onWrong} />)}
-      </Suspense>
-      <dl className="takeaways">
-        <div>
-          <dt>Use it when</dt>
-          <dd>{t.use}</dd>
-        </div>
-        <div>
-          <dt>The catch</dt>
-          <dd>{t.catch}</dd>
-        </div>
-        <div>
-          <dt>Seen in</dt>
-          <dd>{t.seen}</dd>
-        </div>
-        {t.interview && (
-          <div>
-            <dt>In an interview</dt>
-            <dd>{t.interview}</dd>
-          </div>
-        )}
-      </dl>
-      <Suspense fallback={null}>
-        <FeelCard />
-      </Suspense>
-    </>
-  );
-}
-
 export function KnobControl({ k, value, name, onChange, spot }: { k: Knob; value: number; name: string; onChange: (v: number) => void; spot?: boolean }) {
   if (isChoice(k)) {
     return (

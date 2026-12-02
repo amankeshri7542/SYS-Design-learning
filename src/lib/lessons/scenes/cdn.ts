@@ -87,6 +87,15 @@ const cdn: LessonScene = {
         { id: "faster", when: { wait: 0 }, text: "Asia's typical response: {p50:as:fix}, down from {p50:as:problem}.", focus: { metric: "Asia, typical" } },
         { id: "origin", when: { wait: 0 }, text: "The origin now sees only misses: {load:origin:fix}.", focus: { nodes: ["origin"] } },
       ],
+      tryIt: {
+        text: "keep Asia's typical response under 100 ms with 5 files or fewer.",
+        knob: "size",
+        goal: [{ metric: asiaTypical, is: "<", value: 100 }],
+        within: (v) => v.size <= 5,
+        met: "Target met: Asia answered in {p50:as:fix}. A few popular files do most of the work.",
+        solution: { size: 5 },
+        miss: { size: 1 },
+      },
       invite: [{ id: "invite", when: { wait: 0 }, text: "Drag Edge cache size to 0: every request crosses the ocean again.", focus: { knob: "size" } }],
       headline: {
         metric: "Typical response",
@@ -140,6 +149,11 @@ const cdn: LessonScene = {
     catch: "Changes take time to reach every edge, and personalised or private responses usually can't be shared.",
     seen: "Cloudflare, Akamai, Fastly, and Amazon CloudFront.",
     rule: "Move the copy, not the user.",
+  },
+  deeper: {
+    numbers: "Light in fibre covers about 200 km per millisecond, so New York to Tokyo and back is over 100 ms before any work. A new secure connection costs two or more such round trips before the request is even sent.",
+    production: "Files that never change get a new name per version and a lifetime of a year, so nothing needs purging. Pages get seconds to minutes. The origin's Cache-Control header tells each edge what it may keep.",
+    leaves: "Every response here can be shared, and there are only fourteen items. Real traffic has a long tail of items an edge sees once, plus private pages that can't be cached at all. Edges also absorb attacks.",
   },
 };
 

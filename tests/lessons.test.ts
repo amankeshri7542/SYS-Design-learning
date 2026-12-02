@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { CATALOG, COURSE, FAST_LANE, LINES, PATH, STORIES, entryOf, getLesson, isReady, lessonsOn, neighbours, nextFor } from "../src/lib/lessons";
+import { CATALOG, CHAPTERS, COURSE, FAST_LANE, LINES, PATH, STORIES, chapterOf, chapters, entryOf, getLesson, isReady, lessonsOn, neighbours, nextFor } from "../src/lib/lessons";
 import { ALL_LESSONS, ALL_STORIES, SCENE_DEFS, STORY_DEFS, lessonOf } from "../src/lib/lessons/all";
-import { HERO } from "../src/lib/lessons/hero";
+import { HERO, TOUR, tourScene } from "../src/lib/lessons/hero";
 import { SCENES } from "../src/lib/lessons/scenes";
 import { STORY_MODULES } from "../src/lib/lessons/stories";
 import { holds, type StoryDef } from "../src/lib/lessons/story";
@@ -11,7 +11,7 @@ import { GLOSSARY, termOf } from "../src/lib/glossary";
 import { termsIn, unresolved, wordCount, type Focus } from "../src/lib/lessons/beats";
 import { WORDS } from "../src/lib/lessons/words";
 import { beatsOf, buildSteps, defaultsOf, headlineOf, type FigureDef, type Lesson, type Values } from "../src/lib/lessons/types";
-import { claimOf, stepFiring, walk } from "../src/lib/lessons/walk";
+import { claimOf, stepFiring, tryOut, walk } from "../src/lib/lessons/walk";
 import { Sim } from "../src/lib/sim/engine";
 import { betterIs, measure } from "../src/lib/sim/metrics";
 import type { SceneSpec } from "../src/lib/sim/types";
@@ -343,7 +343,75 @@ for (const lesson of lessons) {
     // Beats that read numbers find them: nothing shows as “—”.
     for (const b of w.fired) assert.ok(!b.text.includes("—"), `${lesson.slug}: ${b.id} reads a number that isn't there yet: “${b.text}”`);
   });
+  test(`${lesson.code} ${lesson.title}: the quick pace tells the same lesson, without the build lines or the stops`, () => {
+    const w = walk(lesson, { quick: true });
+    assert.deepEqual(w.missing, [], `${lesson.slug}: beats that never fired at the quick pace`);
+    assert.ok(w.fired.every((b) => !b.part), "no build lines");
+    assert.deepEqual(
+      w.fired.map((b) => `${b.step}:${b.id}`),
+      lesson.figures.flatMap((f, i) => beatsOf(f, true).map((b) => `${i}:${b.id}`)),
+      "every other beat, in order",
+    );
+    assert.equal(w.prediction?.holds, true, `${lesson.slug}: prediction before ${w.prediction?.before}, after ${w.prediction?.after}`);
+    for (const b of w.fired) assert.ok(!b.text.includes("—"), `${lesson.slug}: ${b.id} reads a number that isn't there yet: “${b.text}”`);
+  });
 }
+
+test("a beginner lesson says what a number means and leaves the statistic's name out; later lessons keep it", () => {
+  const hints = (level: Lesson["level"]) => lessons.filter((l) => l.level === level).flatMap((l) => l.figures.flatMap((f) => f.metrics.map((m) => `${l.slug}: ${m.hint ?? ""}`)));
+  const named = /\bp\d\d\b|median|percentile/i;
+  assert.deepEqual(hints("beginner").filter((h) => named.test(h)), []);
+  assert.ok(hints("beginner").some((h) => h.endsWith("95% of requests are answered faster than this.")), "the plain words stay");
+  assert.ok(hints("intermediate").some((h) => h.includes("(the p95)")), "an intermediate lesson names the p95");
+});
+
+for (const lesson of lessons.filter((l) => l.figures.some((f) => f.tryIt))) {
+  test(`${lesson.code} ${lesson.title}: its target is one the knobs can reach, and the scene as first set does not`, () => {
+    const figs = lesson.figures.filter((f) => f.tryIt);
+    assert.equal(figs.length, 1, "one step of a lesson has a target");
+    const f = figs[0];
+    const t = f.tryIt!;
+    const knobs = new Map((f.knobs ?? []).map((k) => [k.id, k]));
+    assert.ok(knobs.has(t.knob), `the target points at a knob of its step (${t.knob})`);
+    assert.ok(!t.through || f.actions?.some((a) => a.id === t.through), `the fault it runs through is one of its step's (${t.through})`);
+    assert.ok(words(`Try it: ${t.text}`) <= 16, `“Try it: ${t.text}” is ${words(`Try it: ${t.text}`)} words (16 at most)`);
+    assert.ok(/[.?]$/.test(t.text) && /^[a-z]/.test(t.text), "it reads on from “Try it:” and ends as a sentence");
+    assert.ok(t.goal.length >= 1 && t.goal.length <= 2, "one or two readings to hold");
+    for (const [name, v] of [["solution", t.solution], ["miss", t.miss]] as const) {
+      for (const [id, x] of Object.entries(v)) {
+        const k = knobs.get(id);
+        assert.ok(k, `${name}: ${id} is a knob of the step`);
+        if ("options" in k) assert.ok(k.options.some((o) => o.value === x), `${name}: ${id} = ${x} is one of its choices`);
+        else assert.ok(x >= k.min && x <= k.max && Math.abs((x - k.min) / k.step - Math.round((x - k.min) / k.step)) < 1e-9, `${name}: ${id} = ${x} is a place the knob stops at`);
+      }
+    }
+    assert.ok(!t.within || t.within({ ...defaultsOf(f), ...t.solution }), "the solution is within the target's own limit");
+    // The engine's verdicts, after a learner's walk (with the fault pressed, for a target that runs through one): not
+    // met as the lesson leaves the scene, met at the solution (and it says so in numbers), not met at the wrong turn.
+    assert.equal(tryOut(lesson)!.met, false, "as first set, the scene does not meet it");
+    const solved = tryOut(lesson, t.solution)!;
+    assert.equal(solved.met, true, `the solution ${JSON.stringify(t.solution)} meets it`);
+    assert.ok(solved.said && !solved.said.includes("—") && /^Target met: /.test(solved.said), `what it says then reads its numbers: “${solved.said}”`);
+    assert.equal(tryOut(lesson, t.miss)!.met, false, `${JSON.stringify(t.miss)} does not`);
+  });
+}
+
+test("go deeper: three notes of 40 words or fewer, and every lesson on the fast lane has them", () => {
+  const noted = lessons.filter((l) => l.deeper);
+  for (const l of noted) {
+    for (const key of ["numbers", "production", "leaves"] as const) {
+      const note = l.deeper![key];
+      assert.ok(note && words(note) <= 40, `${l.slug}: “${key}” is ${words(note ?? "")} words (40 at most)`);
+      assert.ok(/[.?]$/.test(note), `${l.slug}: “${key}” ends as a sentence`);
+      assert.ok(!/\[\[|\{\w+/.test(note), `${l.slug}: “${key}” is plain text (no term marks, no placeholders)`);
+    }
+    assert.equal(new Set(Object.values(l.deeper!)).size, 3, `${l.slug}: three different notes`);
+  }
+  // Written in batches, fast lane first: the stops a reader in a hurry opens. (Its journeys have no Recap to carry them.)
+  const lane = FAST_LANE.filter((slug) => lessonOf(slug));
+  assert.equal(lane.length, 24);
+  assert.deepEqual(lane.filter((slug) => !lessonOf(slug)?.deeper), [], "every lesson on the fast lane has its notes");
+});
 
 test("the hero's looping beats point at stations that exist, in the full scene and the phone's", () => {
   assert.equal(HERO.beats?.length, 3);
@@ -417,3 +485,52 @@ function bestStreak(def: StoryDef, design: Values, stage: number) {
   }
   return best;
 }
+
+test("the chapters cover the path exactly, in order, each a short stretch with one promise", () => {
+  const starts = CHAPTERS.map((c) => PATH.indexOf(c.first));
+  assert.equal(starts[0], 0, "the first chapter starts the path");
+  assert.ok(starts.every((at, i) => at >= 0 && (i === 0 || at > starts[i - 1])), "every chapter starts on the path, after the one before");
+  const all = chapters();
+  assert.deepEqual(all.flatMap((c) => c.stops.map((e) => e.slug)), COURSE.map((e) => e.slug), "every live stop is in exactly one chapter, in path order");
+  for (const c of all) {
+    assert.ok(c.stops.length >= 3 && c.stops.length <= 8, `chapter ${c.n} "${c.name}" has ${c.stops.length} stops (3 to 8)`);
+    assert.ok(c.name.split(/\s+/).length <= 6, `"${c.name}" is six words at most`);
+    assert.ok(c.promise.length <= 100 && c.promise.endsWith("."), `chapter ${c.n}'s promise is one line`);
+  }
+  assert.equal(new Set(all.map((c) => c.name)).size, all.length, "no name twice");
+  // The first chapter is the home page's first ride, and the last is the journeys that no chapter ends on.
+  assert.deepEqual(all[0].stops.map((e) => e.slug), COURSE.slice(0, 5).map((e) => e.slug));
+  assert.ok(all[all.length - 1].stops.every((e) => e.kind === "story"));
+  assert.deepEqual(chapterOf(COURSE[0].slug), { n: 1, of: all.length, name: all[0].name, at: 1, stops: 5 });
+  assert.equal(chapterOf("capstone")?.at, chapterOf("capstone")?.stops, "the first journey closes its chapter");
+});
+
+test("the home page's tour: each step is one line about parts that are there, names a live lesson, and follows from the last", () => {
+  assert.ok(TOUR.length >= 4 && TOUR.length <= 6);
+  assert.equal(TOUR[TOUR.length - 1].ms, 0, "the last step stays");
+  for (const compact of [false, true]) {
+    const stops = TOUR.filter((s) => !(compact && s.wide));
+    // One running system, reshaped step by step, as the page does it.
+    const sim = new Sim(tourScene(stops[0], compact));
+    stops.forEach((s, i) => {
+      if (i) sim.reconfigure(tourScene(s, compact));
+      sim.step(600);
+      const ids = new Set(tourScene(s, compact).nodes.map((n) => n.id));
+      assert.ok(words(s.text) <= 16, `${s.id}: ${words(s.text)} words`);
+      assert.ok(words(s.name) <= 3, `${s.id}: a chip is three words at most`);
+      for (const n of s.focus) assert.ok(ids.has(n), `tour (compact ${compact}): ${s.id} points at ${n}`);
+      assert.ok(getLesson(s.learn), `${s.id} names a live lesson`);
+      assert.ok(i === 0 || ids.size >= new Set(tourScene(stops[i - 1], compact).nodes.map((n) => n.id)).size, `${s.id} only ever adds parts`);
+      if (i < stops.length - 1) assert.ok(s.ms >= 3000, `${s.id} stays long enough to read`);
+    });
+    assert.ok(sim.done.length > 0, "the system answers requests through every step");
+  }
+  // The crowd is real: by the end of its step one server has a line.
+  const crowd = new Sim(tourScene(TOUR[1], false));
+  crowd.step(600);
+  assert.ok(crowd.nodes.get("s2")!.queue.length >= 5, "a line forms at the lone server");
+  // The whole system, rested, is healthy: the line is gone and almost nothing fails.
+  const whole = new Sim(tourScene(TOUR[TOUR.length - 1], false));
+  whole.step(1500);
+  assert.ok([...whole.nodes.values()].every((n) => n.queue.length < 8), "no long line anywhere before the first crash");
+});

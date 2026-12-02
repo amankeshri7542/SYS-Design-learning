@@ -136,6 +136,11 @@ const autoscaling: LessonScene = {
     seen: "AWS Auto Scaling target tracking, the Kubernetes Horizontal Pod Autoscaler, Cloud Run.",
     rule: "Pay for the hour you're in.",
   },
+  deeper: {
+    numbers: "A new server takes from tens of seconds (containers) to several minutes (virtual machines) to take traffic. Targets of 50–70% busy leave room for that gap. Scaling in is deliberately slower than scaling out.",
+    production: "Target tracking on one signal: CPU or, better, requests per server or queue length. A floor of two servers for failures, a ceiling for the bill, and scheduled capacity ahead of known peaks.",
+    leaves: "Servers here boot in a fraction of a second and the peak arrives gently. A sudden spike outruns any autoscaler: that needs headroom, a queue or shedding. And the database behind rarely scales the same way.",
+  },
 };
 
 export default autoscaling;

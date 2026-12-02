@@ -73,6 +73,15 @@ const scaling: LessonScene = {
         { id: "back2", when: { note: BACK }, text: "Server 1 is back. The others answered all along.", focus: { nodes: ["s1"] } },
       ],
       break: { action: "crash", beat: "press2" },
+      tryIt: {
+        text: "keep Response time under 400 ms with 3 servers or fewer.",
+        knob: "n",
+        goal: [{ metric: M.p95(), is: "<", value: 400 }],
+        within: (v) => v.n <= 3,
+        met: "Target met: {p95:fix} with three servers. Lose one now, and a third of the work fails.",
+        solution: { n: 3 },
+        miss: { n: 2 },
+      },
       invite: [{ id: "invite", when: { wait: 0 }, text: "Drag Servers to 2, then 5. Fewer servers, a bigger share lost.", focus: { knob: "n" } }],
       headline: {
         metric: "Failed",
@@ -113,6 +122,11 @@ const scaling: LessonScene = {
     catch: "Many servers need a load balancer, and they can't keep state in memory that another server needs.",
     seen: "Web tiers, stateless APIs and worker fleets all scale out. Big databases often scale up first.",
     rule: "Many small servers beat one big one.",
+  },
+  deeper: {
+    numbers: "Up goes a long way: the largest cloud machines have hundreds of cores and terabytes of memory. Within one machine family, twice the size costs about twice as much, so the choice is rarely about price.",
+    production: "Stateless tiers usually run three or more copies in separate zones, sized so the rest can carry the peak with one gone. Databases more often scale up first, then add replicas.",
+    leaves: "The eight workers do the same total work either way. A real fleet also pays for a balancer and for moving sessions out of memory; a real big machine can take minutes to restart, with everything down.",
   },
 };
 

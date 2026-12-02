@@ -10,13 +10,15 @@
     "test": "node --import tsx --test tests/*.test.ts",
     "test:browser": "playwright test",
     "tune": "tsx scripts/tune.ts",
+    "sweep": "tsx scripts/sweep.ts",
     "stats": "tsx scripts/stats.ts",
-    "new-lesson": "tsx scripts/new-lesson.ts"
+    "new-lesson": "tsx scripts/new-lesson.ts",
+    "weight": "node scripts/weight.mjs"
   },
   "dependencies": {
-    "next": "^16.2.9",
-    "react": "^19.2.4",
-    "react-dom": "^19.2.4"
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",

@@ -1,10 +1,11 @@
 "use client";
 
-import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { Suspense, lazy, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import type { NodeRt, Req, Sim } from "@/lib/sim/engine";
 import {
   SIZES,
   TEXT,
+  arcTable,
   badgeBox,
   bezier,
   combine,
@@ -22,7 +23,7 @@ import {
   railSpan,
   sceneOf,
   subCurve,
-  windowSub,
+  uAt,
   type Edge,
   type Frame,
   type Mode,
@@ -32,15 +33,27 @@ import {
   type Side,
   type Size,
 } from "@/lib/sim/layout";
+import { describe, type BreakerState } from "@/lib/sim/describe";
 import { flowOf } from "@/lib/sim/metrics";
 import type { Glyph, NodeSpec, SceneSpec } from "@/lib/sim/types";
 import type { Focus } from "@/lib/lessons/beats";
-import { DUR, INTRO, TAU as SMOOTH, smooth } from "@/lib/motion";
-import { Callout, type CalloutSpot } from "./beats";
+import { BEAT, DUR, HOLD, INTRO, TAU as SMOOTH, easeOut, easeOutQuint, smooth } from "@/lib/motion";
+import { useLeaving } from "./hooks";
+import { Callout, type CalloutSpot } from "./strip";
 import { Body, slotSpots, type Spot } from "./glyph";
+import type { Explain } from "./part-card";
 import { Batch, FAINT, RINGS, TAU, Trails, drawFx, parkSpot, queueSpot, shape, squeeze as squeezeOf, styleOf, wedge, type FxDraw, type Look, type Palette } from "./stage-draw";
 
 export type DrawFn = (dt: number) => void;
+
+// A station's card, opened from its name: loaded the first time one opens.
+const PartCard = lazy(() => import("./part-card"));
+
+const unionOf = (rs: Rect[]): Rect => {
+  const x = Math.min(...rs.map((r) => r.x));
+  const y = Math.min(...rs.map((r) => r.y));
+  return { x, y, w: Math.max(...rs.map((r) => r.x + r.w)) - x, h: Math.max(...rs.map((r) => r.y + r.h)) - y };
+};
 
 interface Box {
   id: string;
@@ -63,6 +76,9 @@ interface Layout {
   frame: Frame;
   boxes: Map<string, Box>;
 }
+
+/** Where a station is drawn, in the stage's own pixels: its centre, and its size on screen against its design size. */
+type Pose = { x: number; y: number; ps: number };
 
 /** Place `spec`'s nodes in a frame fitted for every step of the lesson, so switching steps never rescales. */
 function layoutIn(spec: SceneSpec, frame: Frame): Layout {
@@ -164,6 +180,16 @@ const dotRadius = (f: Frame) => Math.max(6.4 * Math.max(0.9, f.scale), 4.2 / f.k
 const NOMINAL: Record<"wide" | "compact", Size> = { wide: { w: 980, h: 700 }, compact: { w: 380, h: 360 } };
 
 
+/** A link as its traffic uses it: the curve, the stretch of it requests travel, and that stretch's length, tabled. */
+type Rail = { c: [Pt, Pt, Pt, Pt]; tA: number; tB: number; table: Float32Array };
+
+/**
+ * Where a request was last drawn. One on a rail also remembers its leg, and the hand-off it is in: how far from the
+ * rail it was drawn when the leg began (`ox`, `oy`) and when that was, so the gap closes over a moment instead of in a
+ * frame. `shade` is how far it stands back from the narration's focus, which glides too.
+ */
+type Seen = Pt & { leg?: string; ox?: number; oy?: number; at?: number; shade?: number };
+
 /** A request's trail covers this much simulated time behind it: fast links draw long tails. */
 const TRAIL_MS = 90;
 const MAX_QUEUE_DRAWN = { wide: 24, compact: 18, tall: 12 };
@@ -198,6 +224,7 @@ export function Stage({
   callout,
   follow,
   remember = true,
+  explain,
 }: {
   sim: Sim;
   spec: SceneSpec;
@@ -215,6 +242,8 @@ export function Stage({
   follow?: number | null;
   /** Leave its stations for the next lesson's intro to skip. Off for previews, which no lesson follows. */
   remember?: boolean;
+  /** Each station's name opens a card about it (lessons and stories; not previews). */
+  explain?: Explain;
 }) {
   const scene = useMemo(() => (frameSpecs ? combine(frameSpecs) : sceneOf(spec)), [frameSpecs, spec]);
   const edges = useMemo(() => edgesOf(spec), [spec]);
@@ -288,13 +317,16 @@ export function Stage({
   const live = useRef({ sim, reduced, layout, box, intro: run, focus: focusSet, dots: dotFocus, follow: follow ?? null });
   live.current = { sim, reduced, layout, box, intro: run, focus: focusSet, dots: dotFocus, follow: follow ?? null };
   const st = useRef({
-    vis: new Map<number, Pt>(),
+    vis: new Map<number, Seen>(),
+    /** The simulated moment last drawn: a frame much later (a skip to the next beat) hands nothing off. */
+    drawn: 0,
     fx: [] as FxDraw[],
     lastFx: -1,
     sim: null as Sim | null,
     palette: null as Palette | null,
     paletteAt: 0,
-    paths: new Map<string, { c: [Pt, Pt, Pt, Pt]; tA: number; tB: number }>(),
+    edition: "",
+    paths: new Map<string, Rail>(),
     pathsFor: null as Layout | null,
     throttle: new Map<string, number>(),
     switchAt: 0,
@@ -305,29 +337,128 @@ export function Stage({
     path: { id: 0, pts: [] as Pt[] },
   });
 
+  // One clock for a change of layout (CLAUDE.md, Motion). When a step, a knob or a story's design moves the stations,
+  // each glides from where it was last drawn to its new place, and its rails and everything on the canvas go with it:
+  // `pose` gives the layout as it stands this frame, and writes the stations' and rails' places into the page itself.
+  // React renders the final layout once. A CSS transition would be a second clock (rails would come loose from their
+  // stations), and rendering every frame would cost the frame budget.
+  const glide = useRef<{ at: number; from: Map<string, Pose> } | null>(null);
+  const posed = useRef<{ layout: Layout | null; box: Size | null; at: Map<string, Pose> }>({ layout: null, box: null, at: new Map() });
+  const pose = useRef((real: number): Layout | null => {
+    const { layout: L, box, reduced } = live.current;
+    const wrap = wrapRef.current;
+    if (!L || !box || !wrap) return L;
+    const { frame, boxes } = L;
+    const k = Math.min(box.w / frame.W, box.h / frame.H);
+    const ox = (box.w - frame.W * k) / 2;
+    const oy = (box.h - frame.H * k) / 2;
+    const rest = (b: Box): Pose => ({ x: b.x * k + ox, y: b.y * k + oy, ps: k * frame.scale });
+    // Write a layout's places into the page: each station's transform, and each rail's path between its two.
+    const write = (boxes: Map<string, Box>, at: Map<string, Pose> | null) => {
+      for (const el of wrap.querySelectorAll<SVGGElement>(".stage-svg [data-node]")) {
+        const b = boxes.get(el.dataset.node!);
+        if (!b) continue;
+        const s = at?.get(b.id) ? at.get(b.id)!.ps / k : frame.scale;
+        el.style.transform = `translate(${b.x}px, ${b.y}px) scale(${s})`;
+        el.style.setProperty("--ns", String(s));
+      }
+      for (const el of wrap.querySelectorAll<SVGGElement>(".stage-svg [data-link]")) {
+        const [from, to] = el.dataset.link!.split("~");
+        const a = boxes.get(from);
+        const b = boxes.get(to);
+        if (!a || !b) continue;
+        const [t0, t1] = railSpan(a, b, frame.mode, frame.k);
+        const d = pathD(subCurve(curve(a, b, frame.mode), t0, t1));
+        for (const path of el.querySelectorAll("path.rail, path.rail-core, path.link-flow, path.link")) path.setAttribute("d", d);
+      }
+    };
+    const was = posed.current;
+    if (was.layout !== L || was.box !== box) {
+      // A new layout glides in from the last one, unless it is the first, the box changed (a resize), the layout turned
+      // (wide to tall), or motion is reduced: those are cuts.
+      const from = was.layout && was.box === box && was.layout.frame.mode === frame.mode && !reduced ? was.at : null;
+      const moves = !!from && [...boxes.values()].some((b) => {
+        const p = from.get(b.id);
+        const to = rest(b);
+        return !!p && (Math.abs(p.x - to.x) > 0.5 || Math.abs(p.y - to.y) > 0.5 || Math.abs(p.ps - to.ps) > 0.005);
+      });
+      const cutShort = !!glide.current && !moves;
+      glide.current = moves ? { at: real, from: new Map(from) } : null;
+      was.layout = L;
+      was.box = box;
+      if (cutShort) {
+        write(boxes, null);
+        wrap.removeAttribute("data-moving");
+      }
+    }
+    const g = glide.current;
+    const u = g ? (real - g.at) / DUR.switch : 1;
+    if (!g || u >= 1) {
+      if (g) {
+        // Landed: the page holds exactly what React rendered again.
+        glide.current = null;
+        write(boxes, null);
+        wrap.removeAttribute("data-moving");
+      }
+      was.at = new Map([...boxes.values()].map((b) => [b.id, rest(b)]));
+      return L;
+    }
+    const e = easeOutQuint(Math.max(0, u));
+    const moved = new Map<string, Box>();
+    const at = new Map<string, Pose>();
+    for (const b of boxes.values()) {
+      const to = rest(b);
+      const from = g.from.get(b.id) ?? to;
+      const p = { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e, ps: from.ps + (to.ps - from.ps) * e };
+      at.set(b.id, p);
+      const x = (p.x - ox) / k;
+      const y = (p.y - oy) / k;
+      const dx = x - b.x;
+      const dy = y - b.y;
+      moved.set(b.id, dx || dy ? { ...b, x, y, spots: b.spots.map((q) => ({ x: q.x + dx, y: q.y + dy, r: q.r })) } : b);
+    }
+    was.at = at;
+    write(moved, at);
+    wrap.setAttribute("data-moving", "");
+    return { frame, boxes: moved };
+  });
+  // The glide starts in the commit that brings the new layout, so the page never shows it at rest for a frame first.
+  useLayoutEffect(() => {
+    pose.current(performance.now());
+  }, [layout, box]);
+
   useEffect(() => {
     drawRef.current = (dt: number) => {
-      const { sim, reduced, layout: L, box, intro, focus, dots: dotFocus, follow } = live.current;
+      const { sim, reduced, box, intro, focus, dots: dotFocus, follow } = live.current;
       const canvas = canvasRef.current;
       const wrap = wrapRef.current;
+      const real = performance.now();
+      // The layout as it stands this frame: mid-glide after a change, at rest otherwise.
+      const L = pose.current(real);
       if (!L || !box || !canvas || !wrap) return;
       const mode = L.frame.mode;
       const s = st.current;
-      const real = performance.now();
       if (s.sim !== sim) {
         // Another step's world: its requests fade in once the stations have started to move (the switch's first beat).
         if (s.sim) s.switchAt = real;
         s.sim = sim;
         s.vis.clear();
         s.fx = [];
-        s.lastFx = -1;
+        // What happened before this world was on screen is not replayed as a burst of rings.
+        s.lastFx = sim.fx.length ? sim.fx[sim.fx.length - 1].t : -1;
         s.pops.clear();
       }
+      // While stations glide, a request waiting or working at one moves with it (its smoothing would trail behind).
+      const before = s.pathsFor;
+      const drift = before && before !== L && before.frame === L.frame && glide.current ? before.boxes : null;
       if (s.pathsFor !== L) {
         s.paths.clear();
         s.pathsFor = L;
       }
-      if (!s.palette || real - s.paletteAt > 1000) {
+      // Colours are read again once a second, and at once when the edition changes (night or day).
+      const edition = document.documentElement.dataset.theme ?? "";
+      if (!s.palette || s.edition !== edition || real - s.paletteAt > 1000) {
+        s.edition = edition;
         const cs = getComputedStyle(wrap);
         const v = (n: string) => cs.getPropertyValue(n).trim();
         s.palette = {
@@ -339,7 +470,7 @@ export function Stage({
           turned: v("--dot-turned"),
           ink: v("--ink"),
           muted: v("--muted"),
-          font: v("--font-mono") || "monospace",
+          font: v("--font-diagram-mono") || "monospace",
         };
         s.paletteAt = real;
       }
@@ -362,8 +493,8 @@ export function Stage({
       const oy = (ch - L.frame.H * k) / 2;
       ctx.setTransform(k * dpr, 0, 0, k * dpr, ox * dpr, oy * dpr);
       // Requests wait for the intro's stations to land, and fade in after a step switch's first beat.
-      const since = (t: number) => Math.min(1, Math.max(0, (real - t) / DUR.base));
-      const fade = reduced ? 1 : since(s.switchAt + 60) * (intro ? since(intro.landed) : 1);
+      const since = (t: number) => easeOut(Math.min(1, Math.max(0, (real - t) / DUR.base)));
+      const fade = reduced ? 1 : since(s.switchAt + BEAT) * (intro ? since(intro.landed) : 1);
 
       const now = sim.now;
       const slo = sim.spec.sloMs;
@@ -371,7 +502,10 @@ export function Stage({
       // Spacing of a waiting line: dots never overlap at rest, however large they are drawn.
       const pitch = 2 * R + 2;
       const place = (r: Req, target: Pt) => {
-        const prev = s.vis.get(r.id);
+        let prev: Pt | undefined = s.vis.get(r.id);
+        const stood = prev && drift?.get(r.at);
+        const stands = stood && L.boxes.get(r.at);
+        if (prev && stood && stands) prev = { x: prev.x + stands.x - stood.x, y: prev.y + stands.y - stood.y };
         const p =
           prev && !reduced
             ? { x: smooth(prev.x, target.x, dt, SMOOTH.queue), y: smooth(prev.y, target.y, dt, SMOOTH.queue) }
@@ -379,7 +513,10 @@ export function Stage({
         next.set(r.id, p);
         return p;
       };
-      const next = new Map<number, Pt>();
+      const next = new Map<number, Seen>();
+      // A skip ahead (or a restart) is a cut, not a moment to glide through.
+      const cut = now < s.drawn || now - s.drawn > 150;
+      s.drawn = now;
 
       const path = (from: string, to: string) => {
         const key = `${from}>${to}`;
@@ -395,18 +532,19 @@ export function Stage({
           const [s0, s1] = railSpan(a, b, mode, k);
           const tA = s0 > 0 ? s0 : Math.min(0.4, (Math.min(a.w, a.h) / 2 + 3) / len);
           const tB = s1 < 1 ? s1 : Math.max(0.6, 1 - (Math.min(b.w, b.h) / 2 + 3) / len);
-          e = { c, tA, tB };
+          e = { c, tA, tB, table: arcTable(c, tA, tB) };
           s.paths.set(key, e);
         }
         return e;
       };
       // Where a travelling request is at simulated time `t`: along its link, on its own lane of the rail.
-      const along = (r: Req, e: { c: [Pt, Pt, Pt, Pt]; tA: number; tB: number }, t: number, lane: number) => {
+      const along = (r: Req, e: Rail, t: number, lane: number) => {
         const span = r.t1 - r.t0;
         return pointAt(e, span > 0 ? Math.min(1, Math.max(0, (t - r.t0) / span)) : 1, lane);
       };
-      const pointAt = (e: { c: [Pt, Pt, Pt, Pt]; tA: number; tB: number }, prog: number, lane: number) => {
-        const u = e.tA + (e.tB - e.tA) * prog;
+      // Progress is a share of the trip's time, and so of the rail's length: a request crosses at an even speed.
+      const pointAt = (e: Rail, prog: number, lane: number) => {
+        const u = uAt(e.table, e.tA, e.tB, prog);
         const a = bezier(e.c, u);
         const b = bezier(e.c, Math.min(1, u + 0.01));
         const d = Math.hypot(b.x - a.x, b.y - a.y) || 1;
@@ -532,7 +670,24 @@ export function Stage({
             if (hp - tp > 0.01) streams.push({ color: look.color, alpha: look.alpha * fade * dim(r, look), pts: [0, 0.25, 0.5, 0.75, 1].map((f) => pointAt(e, tp + (hp - tp) * f, 0).p), size });
           }
           p = at.p;
-          next.set(r.id, p);
+          // Hand-off: a request starting a new leg (out of a work slot, or straight through a station that takes no time)
+          // was last drawn somewhere else. It is still on its rail in every sum; only the drawing closes the gap, over a
+          // moment of real time, so it never jumps and never runs late.
+          const leg = `${r.from}>${r.to}`;
+          const seen = s.vis.get(r.id);
+          let hand: { ox: number; oy: number; at: number } | null = null;
+          if (seen && !reduced && !cut && !r.xfer) {
+            if (seen.leg !== leg) {
+              const from = L.boxes.get(r.from);
+              const far = Math.hypot(seen.x - p.x, seen.y - p.y);
+              if (far > 1 / k && far < 2 * Math.max(from?.w ?? 40, from?.h ?? 40)) hand = { ox: seen.x - p.x, oy: seen.y - p.y, at: real };
+            } else if (seen.at !== undefined && real - seen.at < DUR.fast) hand = { ox: seen.ox!, oy: seen.oy!, at: seen.at };
+          }
+          const left = hand ? 1 - easeOut((real - hand.at) / DUR.fast) : 0;
+          const dx = hand ? hand.ox * left : 0;
+          const dy = hand ? hand.oy * left : 0;
+          if (hand) p = { x: p.x + dx, y: p.y + dy };
+          next.set(r.id, hand ? { x: p.x, y: p.y, leg, ...hand } : { x: p.x, y: p.y, leg });
           if (!reduced) {
             // Requests grow out of the client and shrink back into it, so they don't pop in and out.
             if (r.dir === 1 && atClient(r.from) && at.prog < 0.18) size *= 0.45 + (0.55 * at.prog) / 0.18;
@@ -548,7 +703,11 @@ export function Stage({
             // Its trail: where it was a moment of simulated time ago (a stretched payload is its own trail).
             if (r.op !== "probe" && !r.xfer && now - TRAIL_MS < r.t1) {
               const from = Math.max(r.t0, now - TRAIL_MS);
-              const pts = [0, 1 / 3, 2 / 3, 1].map((f) => along(r, e, from + (now - from) * f, lane).p);
+              // Its trail stays on it through a hand-off.
+              const pts = [0, 1 / 3, 2 / 3, 1].map((f) => {
+                const q = along(r, e, from + (now - from) * f, lane).p;
+                return hand ? { x: q.x + dx, y: q.y + dy } : q;
+              });
               if (Math.hypot(pts[3].x - pts[0].x, pts[3].y - pts[0].y) > size) s.trails.add(look.color, pts);
             }
           }
@@ -560,7 +719,13 @@ export function Stage({
           if (pos.size && !look.small) base = pos.size;
           size = base * (r.cost > 1 ? 1.35 : 1);
         }
-        const alpha = look.alpha * fade * dim(r, look);
+        // Stepping back from the focus (or forward into it) takes the moment the stations and rails take.
+        const want = dim(r, look);
+        const was = s.vis.get(r.id)?.shade;
+        const shade = reduced || was === undefined || Math.abs(was - want) < 0.01 ? want : smooth(was, want, dt, SMOOTH.focus);
+        const kept = next.get(r.id);
+        if (kept) kept.shade = shade;
+        const alpha = look.alpha * fade * shade;
         if (r.id === follow) halo = { p, size };
         if (work !== undefined && !reduced) wipes.push({ look, alpha, p, size, work });
         else s.dots.add(look, alpha, p.x, p.y, size);
@@ -647,14 +812,20 @@ export function Stage({
         const key = `${f.node}:${FAINT.has(f.kind) ? "outcome" : f.kind}`;
         if (real - (s.throttle.get(key) ?? 0) < (RINGS.has(f.kind) || FAINT.has(f.kind) ? 250 : f.kind === "drop" || f.kind === "lost" ? 70 : 90)) continue;
         s.throttle.set(key, real);
-        const fx: FxDraw = { kind: f.kind, x: b.x, y: b.y, r: Math.max(b.w, b.h) / 2, born: real, vx: (Math.random() - 0.5) * 70, vy: -70 - Math.random() * 40 };
+        // A drop's toss comes from its own moment, not from chance: the same run looks the same every time.
+        const toss = (salt: number) => {
+          const h = Math.sin(f.t * 12.9898 + (f.slot ?? 0) * 78.233 + salt) * 43758.5453;
+          return h - Math.floor(h);
+        };
+        const fx: FxDraw = { kind: f.kind, x: b.x, y: b.y, r: Math.max(b.w, b.h) / 2, born: real, vx: (toss(1) - 0.5) * 70, vy: -70 - toss(2) * 40 };
         if (f.kind === "drop" && f.slot !== undefined) {
           const cap = caps.get(f.node) ?? 1;
           Object.assign(fx, queueSpot(n, b, Math.max(0, Math.min(f.slot, cap - 1)), mode, pitch));
         } else if (f.kind === "lost" && f.link) {
           const e = path(f.link.from, f.link.to);
           if (!e) continue;
-          Object.assign(fx, bezier(e.c, e.tA + (e.tB - e.tA) * f.link.frac));
+          // On the lane its request was travelling, where the dot was last seen.
+          Object.assign(fx, pointAt(e, f.link.frac, 4 * Math.max(1, L.frame.scale)).p);
         } else if (f.kind === "fill" || f.kind === "evict") {
           const sc = L.frame.scale;
           const cap = n.spec.capacity ?? 1;
@@ -687,11 +858,6 @@ export function Stage({
     const ox = (box.w - frame.W * k) / 2;
     const oy = (box.h - frame.H * k) / 2;
     const px = (r: Rect): Rect => ({ x: r.x * k + ox, y: r.y * k + oy, w: r.w * k, h: r.h * k });
-    const union = (rs: Rect[]): Rect => {
-      const x = Math.min(...rs.map((r) => r.x));
-      const y = Math.min(...rs.map((r) => r.y));
-      return { x, y, w: Math.max(...rs.map((r) => r.x + r.w)) - x, h: Math.max(...rs.map((r) => r.y + r.h)) - y };
-    };
     // Rail captions are labels too: a callout never covers one, and one pointing at a rail keeps clear of its caption.
     const captions = new Map<string, Rect>();
     for (const e of edges) {
@@ -706,12 +872,12 @@ export function Stage({
     if (b) {
       const body = { x: b.x - b.w / 2, y: b.y - b.h / 2, w: b.w, h: b.h };
       anchor = body;
-      block = union(b.rects);
+      block = unionOf(b.rects);
       if (f?.dots === "waiting" && b.room > 0) {
         // The line in front of the station: point at where it forms.
         const len = Math.min(b.room, b.w * 1.4);
         anchor = { x: b.x - b.w / 2 - len, y: b.y - b.h * 0.3, w: len, h: b.h * 0.6 };
-        block = union([anchor, ...b.rects]);
+        block = unionOf([anchor, ...b.rects]);
       }
     } else if (f?.link) {
       const [p, q] = f.link.map((id) => boxes.get(id));
@@ -721,7 +887,7 @@ export function Stage({
         const mid = bezier(curve(p, q, frame.mode), 0.5);
         const y = caption ? Math.min(mid.y, caption.y) : mid.y;
         anchor = { x: mid.x - 4, y: y - 4, w: 8, h: 8 };
-        block = caption ? union([anchor, caption]) : anchor;
+        block = caption ? unionOf([anchor, caption]) : anchor;
       }
     }
     if (!anchor || !block) return null;
@@ -735,6 +901,58 @@ export function Stage({
     const obstacles = [...[...boxes.values()].flatMap((x) => x.rects), ...captions.values()].map(px);
     return { anchor: px(anchor), block: px(block), obstacles, rails, box };
   }, [layout, box, focusKey, edges, spec]);
+
+  // Each station's name (with its body) is a button over the stage, at least 40 px square, that opens its card: on a
+  // hover with a mouse, while the pointer stays; pinned by a click or a tap. The card follows its station when the
+  // stage moves (a resize, a step switch), and closes when the station leaves the scene.
+  const hits = useMemo(() => {
+    if (!explain || !layout || !box) return [];
+    const { frame, boxes } = layout;
+    const k = Math.min(box.w / frame.W, box.h / frame.H);
+    const out = spec.nodes.flatMap((n) => {
+      const b = boxes.get(n.id);
+      if (!b) return [];
+      const r = unionOf(b.rects);
+      const w = Math.max(40, r.w * k);
+      const h = Math.max(40, r.h * k);
+      return [{ n, x: r.x * k + (box.w - frame.W * k) / 2 - (w - r.w * k) / 2, y: r.y * k + (box.h - frame.H * k) / 2 - (h - r.h * k) / 2, w, h }];
+    });
+    // Reading order: along the flow, then across it (the arrow keys move between them in this order).
+    return out.sort((a, b) => (Math.abs(a.x - b.x) > 24 ? a.x - b.x : a.y - b.y));
+  }, [explain, layout, box, spec]);
+  const [part, setPart] = useState<{ id: string; pinned: boolean } | null>(null);
+  const hover = useRef(0);
+  const hitEls = useRef(new Map<string, HTMLButtonElement>());
+  useEffect(() => {
+    if (part && !spec.nodes.some((n) => n.id === part.id)) setPart(null);
+  }, [spec, part]);
+  useEffect(() => () => clearTimeout(hover.current), []);
+  // The card stays a moment after it is closed, to leave; while it does it still belongs to its station.
+  const cards = useLeaving(part && explain ? part : null, part ? "card" : null, reduced ? 0 : DUR.exit);
+  const partId = cards[0]?.value.id;
+  const anchor = useCallback(() => (partId ? hitEls.current.get(partId) : undefined), [partId]);
+  const closePart = useCallback(() => setPart(null), []);
+  const holdPart = useCallback(() => clearTimeout(hover.current), []);
+  const leave = useCallback(() => {
+    clearTimeout(hover.current);
+    hover.current = window.setTimeout(() => setPart((p) => (p?.pinned ? p : null)), HOLD.cardGrace);
+  }, []);
+  // One Tab stop for the stations: arrow keys, Home and End move between them.
+  const [roving, setRoving] = useState<string | null>(null);
+  const tabStop = hits.some((h) => h.n.id === roving) ? roving : hits[0]?.n.id;
+  const onHitKey = (e: React.KeyboardEvent, i: number) => {
+    const to = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: hits.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    const id = hits[(to + hits.length) % hits.length].n.id;
+    setRoving(id);
+    hitEls.current.get(id)?.focus();
+    // A card already open follows the focus to the next station.
+    setPart((p) => (p ? { id, pinned: p.pinned } : p));
+  };
+  const hitAt = hits.find((h) => h.n.id === partId);
+  // A beat's words leave as the next beat's arrive.
+  const callouts = useLeaving(callout && spot && !run ? { text: callout.text, waiting: callout.waiting, spot } : null, callout?.id, reduced ? 0 : DUR.exit);
 
   return (
     <div
@@ -758,10 +976,58 @@ export function Stage({
           intro={run}
           focus={focusSet}
           sockets={!!focus?.sockets}
+          cue={!!explain}
         />
       ))}
       <canvas ref={canvasRef} className="stage-canvas" aria-hidden="true" />
-      {callout && spot && !run && <Callout id={callout.id} text={callout.text} spot={spot} waiting={callout.waiting} />}
+      {callouts.map((c) => (
+        <Callout key={c.key} id={c.key} text={c.value.text} spot={c.value.spot} waiting={c.value.waiting} leaving={c.leaving} />
+      ))}
+      {hits.map(({ n, x, y, w, h }, i) => (
+        <button
+          key={n.id}
+          ref={(el) => {
+            if (el) hitEls.current.set(n.id, el);
+            else hitEls.current.delete(n.id);
+          }}
+          type="button"
+          className="part-hit"
+          style={{ left: x, top: y, width: w, height: h }}
+          tabIndex={n.id === tabStop ? 0 : -1}
+          aria-label={`What is ${n.label}?`}
+          aria-haspopup="dialog"
+          aria-expanded={part?.id === n.id}
+          onKeyDown={(e) => onHitKey(e, i)}
+          onFocus={() => setRoving(n.id)}
+          onPointerEnter={(e) => {
+            if (e.pointerType !== "mouse" || part?.pinned) return;
+            clearTimeout(hover.current);
+            hover.current = window.setTimeout(() => setPart({ id: n.id, pinned: false }), HOLD.card);
+          }}
+          onPointerLeave={(e) => e.pointerType === "mouse" && leave()}
+          onClick={() => {
+            clearTimeout(hover.current);
+            setPart((p) => (p?.pinned && p.id === n.id ? null : { id: n.id, pinned: true }));
+          }}
+        />
+      ))}
+      {cards.map((c) => (
+        <Suspense key={c.key} fallback={null}>
+          <PartCard
+            id={c.value.id}
+            pinned={c.value.pinned}
+            leaving={c.leaving}
+            anchor={anchor}
+            spot={hitAt ? `${Math.round(hitAt.x)},${Math.round(hitAt.y)},${Math.round(hitAt.w)}` : ""}
+            sim={sim}
+            spec={spec}
+            explain={explain!}
+            onClose={closePart}
+            onHold={holdPart}
+            onLeave={leave}
+          />
+        </Suspense>
+      ))}
     </div>
   );
 }
@@ -795,6 +1061,7 @@ function StageSvg({
   intro,
   focus,
   sockets,
+  cue,
 }: {
   sim: Sim;
   spec: SceneSpec;
@@ -806,6 +1073,8 @@ function StageSvg({
   focus: Set<string> | null;
   /** Outline the focused stations' sockets (their workers). */
   sockets: boolean;
+  /** Underline each station's name with dots: it opens a card. */
+  cue: boolean;
 }) {
   const { frame, boxes } = layout;
   const k = frame.k;
@@ -898,6 +1167,7 @@ function StageSvg({
           return (
             <LinkView
               key={`${e.a}~${e.b}`}
+              id={`${e.a}~${e.b}`}
               d={pathD(drawn)}
               len={Math.ceil(lengthOf(drawn) * k)}
               sync={e.style === "sync"}
@@ -954,6 +1224,7 @@ function StageSvg({
               known={known(n)}
               focused={!focus || focus.has(n.id)}
               pointed={sockets && !!focus?.has(n.id)}
+              cue={cue}
               countdown={due.has(n.id) ? `${(due.get(n.id)! / 1000).toFixed(1)} s` : undefined}
             />
           );
@@ -965,6 +1236,7 @@ function StageSvg({
 
 /** One link: its rail (with a glow as strong as the traffic it carries), and any mark or label on it. */
 const LinkView = memo(function LinkView({
+  id,
   d,
   len,
   sync,
@@ -981,6 +1253,8 @@ const LinkView = memo(function LinkView({
   known,
   focused,
 }: {
+  /** Its two stations, as `a~b`: how a glide finds the rail to move (`pose` in `Stage`). */
+  id: string;
   d: string;
   /** Length on screen in px (rails keep a constant width, so their dashes are measured on screen). */
   len: number;
@@ -999,7 +1273,11 @@ const LinkView = memo(function LinkView({
   focused: boolean;
 }) {
   return (
-    <g className={`link-g ${sync ? "sync" : "flow"}${cut ? " cut" : ""}${known ? " known" : ""}${focused ? "" : " dim"}`} style={{ "--i": i, "--len": len } as CSSProperties}>
+    <g
+      className={`link-g ${sync ? "sync" : "flow"}${cut ? " cut" : ""}${known ? " known" : ""}${focused ? "" : " dim"}`}
+      data-link={id}
+      style={{ "--i": i, "--len": len } as CSSProperties}
+    >
       {sync ? (
         <path className="link sync" d={d} />
       ) : (
@@ -1063,6 +1341,7 @@ const NodeView = memo(function NodeView({
   known,
   focused,
   pointed,
+  cue,
   countdown,
 }: {
   n: NodeSpec;
@@ -1073,7 +1352,7 @@ const NodeView = memo(function NodeView({
   sub: string;
   badge?: string;
   tone?: string;
-  pill?: keyof typeof PILL;
+  pill?: BreakerState;
   role?: string;
   meter?: "cache" | "load";
   level?: number;
@@ -1086,6 +1365,8 @@ const NodeView = memo(function NodeView({
   focused: boolean;
   /** The narration points at this station's sockets. */
   pointed: boolean;
+  /** Underline the name with dots: it opens the station's card. */
+  cue: boolean;
   /** Time until an armed event happens here ("0.6 s"). */
   countdown?: string;
 }) {
@@ -1097,9 +1378,19 @@ const NodeView = memo(function NodeView({
   const spot = labelSpot(b.side, size.w * s, size.h * s, block / k, k);
   const top = spot.top / s;
   const x = spot.x / s;
+  // The name's width, measured (fonts may land late), for its dotted underline.
+  const name = useRef<SVGTextElement>(null);
+  const [nw, setNw] = useState(0);
+  useLayoutEffect(() => {
+    const t = name.current;
+    if (!cue || !t) return;
+    const measure = () => setNw(t.getComputedTextLength());
+    measure();
+    document.fonts?.ready.then(measure);
+  }, [cue, n.label, k, s]);
   return (
     // Outer group glides between positions; inner group plays the entrances and state changes.
-    <g className={`node-pos${focused ? "" : " dim"}`} style={{ transform: `translate(${b.x}px, ${b.y}px) scale(${s})`, "--ns": s } as CSSProperties}>
+    <g className={`node-pos${focused ? "" : " dim"}`} data-node={n.id} style={{ transform: `translate(${b.x}px, ${b.y}px) scale(${s})`, "--ns": s } as CSSProperties}>
       <g className={`node g-${b.glyph} ${cls}${fresh ? " entering" : ""}${known ? " known" : ""}${pointed ? " spot-sockets" : ""}`} style={{ "--i": i } as CSSProperties}>
         {fresh && <rect className="fresh-ring" x={-size.w / 2 - 8} y={-size.h / 2 - 8} width={size.w + 16} height={size.h + 16} rx="16" />}
         <g className="frame">
@@ -1111,9 +1402,15 @@ const NodeView = memo(function NodeView({
           // A sign over the track: the rail it could not avoid passes under the label.
           <rect className="label-plate" x={(b.plate.x - b.x) / s - 3 * u} y={(b.plate.y - b.y) / s - 2 * u} width={b.plate.w / s + 6 * u} height={b.plate.h / s + 4 * u} rx={4 * u} />
         )}
-        <text className="node-label" x={x} y={top + TEXT.label * u} textAnchor={spot.anchor}>
+        <text ref={name} className="node-label" x={x} y={top + TEXT.label * u} textAnchor={spot.anchor}>
           {n.label}
         </text>
+        {cue && nw > 0 && (
+          <path
+            className="node-cue"
+            d={`M${spot.anchor === "start" ? x : spot.anchor === "end" ? x - nw : x - nw / 2} ${top + (TEXT.label + 3) * u}h${nw}`}
+          />
+        )}
         {sub && (
           <text className="node-sub" x={x} y={top + (TEXT.label * TEXT.line + TEXT.sub) * u} textAnchor={spot.anchor}>
             {sub}
@@ -1155,7 +1452,7 @@ function GhostNode({ n, b, k, s }: { n: NodeSpec; b: Box; k: number; s: number }
  * A circuit breaker's state as a fixed-width pill: the word for the state, and a marker that slides along the pill's
  * foot between its three places (closed, testing, open), so the state machine reads as movement, not a swapped word.
  */
-function BreakerPill({ state, x, y, k, s }: { state: keyof typeof PILL; x: number; y: number; k: number; s: number }) {
+function BreakerPill({ state, x, y, k, s }: { state: BreakerState; x: number; y: number; k: number; s: number }) {
   const p = PILL[state];
   const b = badgeBox(PILL.half.word.length, k, s);
   const u = 1 / (k * s);
@@ -1227,84 +1524,3 @@ function Meter({ kind, level, tone, w, h, db }: { kind: "cache" | "load"; level:
   );
 }
 
-/**
- * A node's state class, its secondary label (the long wording; `fitSub` shortens it for narrow layouts), its state
- * badge, and for a circuit breaker its state.
- */
-function describe(sim: Sim, n: NodeRt, lbs: NodeRt[]): { cls: string; sub: string; badge?: { text: string; tone: string }; pill?: keyof typeof PILL } {
-  const s = n.spec;
-  if (!n.on) return { cls: "off", sub: "standby" };
-  if (n.bootUntil) return { cls: "booting", sub: "starting…" };
-  if (!n.ready) return { cls: "draining", sub: "draining" };
-  const benched = lbs.some((lb) => sim.flat(lb.spec.to).includes(s.id) && lb.health.get(s.id)?.ok === false);
-  if (!n.up) {
-    const sub = s.sink ? "paused · jobs wait" : n.restartAt ? "restarting…" : s.downMode === "hang" ? "not responding" : benched ? "down · taken out" : "down";
-    return { cls: "down", sub, badge: { text: "DOWN", tone: "bad" } };
-  }
-  if (benched) return { cls: "benched", sub: "rejoining…" };
-  if (lbs.some((lb) => lb.rolledBack.has(s.id))) return { cls: "benched", sub: "rolled back" };
-  let sub = "";
-  const slots = s.slots ?? 0;
-  const busy = n.work.length + n.held.length;
-  switch (s.kind) {
-    case "client": {
-      const r = s.client?.rate;
-      const rate = typeof r === "function" ? r(sim.t) : (r ?? 0);
-      if (s.client?.window) sub = `${n.flying}/${sim.windowOf(n)} in flight`;
-      else if (s.client?.poll) sub = `ask every ${s.client.poll} ms`;
-      else if (s.client?.subscribe) sub = `${n.subOf.size} connected`;
-      else sub = s.connect ? `${Math.round(rate)} req/s · ${n.conns.length} open` : `${Math.round(rate)} req/s`;
-      break;
-    }
-    case "lb":
-      if (s.promote) sub = "to the primary";
-      else if (s.glyph === "router" && sim.flat(s.to).length === 1) sub = "shares one line";
-      else if (s.layer === 4) sub = "per connection";
-      else if (s.autoscale) sub = `target ${Math.round(s.autoscale.target * 100)}% busy`;
-      else if (s.algo === "hash") sub = `key → ${sim.flat(s.to).length} nodes`;
-      else if (s.algo === "ring") sub = "ring of 64 points each";
-      else if (s.algo === "nearest") sub = "nearest healthy";
-      else if (s.algo === "weighted") sub = "by weight";
-      else if (s.health) sub = "checking health";
-      else sub = s.algo === "least" ? "least busy" : s.algo === "random" ? "random" : "round robin";
-      break;
-    case "limiter":
-      sub = s.limit?.shared ? `lets in ${s.limit.rps}/s` : `${s.limit?.rps}/s per client`;
-      break;
-    case "cache":
-      sub = s.writeMode === "behind" && n.dirty.size ? `${n.cache.size}/${s.capacity ?? 0} · ${n.dirty.size} unsaved` : `${n.cache.size}/${s.capacity ?? 0} items`;
-      break;
-    case "queue":
-      // Jobs out with workers and not yet acked, or producers held back by back-pressure, are news too.
-      sub = `${n.queue.length} waiting${n.inflight.size ? ` · ${n.inflight.size} out` : n.waiting.length ? ` · ${n.waiting.length} held` : ""}`;
-      break;
-    case "topic":
-      sub = `${sim.flat(s.to).length} subscribers`;
-      break;
-    default:
-      if (s.cluster) sub = n.raft.role === "leader" ? `leads · term ${n.raft.term}` : n.raft.role === "candidate" ? "asks for votes" : `term ${n.raft.term}`;
-      else if (s.lock) sub = `${n.locks.size} held · ${[...n.waiters.values()].reduce((a, w) => a + w.length, 0)} waiting`;
-      else if (s.quorum) sub = `W=${s.quorum.w} R=${s.quorum.r}`;
-      else if (s.window) sub = windowSub(s.window);
-      else if (s.hold) sub = `${n.subs.length}/${s.hold.max} open`;
-      else if (s.maxConns !== undefined && !n.queue.length) sub = `${n.accepted}/${s.maxConns} connections`;
-      else if (!slots) sub = n.queue.length ? `stalled · ${n.queue.length} waiting` : "stalled";
-      else if (n.queue.length) sub = `${n.queue.length} waiting`;
-      else {
-        // Just back from a crash under load: fewer workers until it has warmed up.
-        const can = sim.slotsOf(n);
-        sub = can < slots ? `warming up · ${busy}/${can} busy` : `${busy}/${slots} busy`;
-      }
-  }
-  const pill = s.breaker ? n.breaker.state : undefined;
-  // Shedding holds its badge a moment past each refusal, so it doesn't flicker as the line crosses the mark.
-  const shedding = s.shed && sim.t - n.shedAt < 300;
-  // A sender told its receiver has no room waits for word that it has.
-  const waiting = s.client?.window && n.peerWindow === 0;
-  const badge = s.kind === "db" && s.leader && sim.partitioned ? { text: "CUT OFF", tone: "bad" } : shedding ? { text: "SHEDDING", tone: "warn" } : waiting ? { text: "WAIT", tone: "warn" } : undefined;
-  // A station with no workers at all is stalled: news, even before a line forms.
-  const stalled = (s.kind === "server" || s.kind === "db") && !slots && !s.sink;
-  // A dead-letter queue keeps the jobs given up on: a red rim, the colour of failure.
-  const dlq = s.kind === "queue" && sim.list.some((q) => q.spec.ack?.deadLetter === s.id);
-  return { cls: n.hot ? "hot" : stalled ? "stalled" : dlq ? "dlq" : "", sub, badge, pill };
-}

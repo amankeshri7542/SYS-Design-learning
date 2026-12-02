@@ -45,7 +45,9 @@ export const TEXT = { label: 13, sub: 12, badge: 11, line: 1.25, gap: 10, side: 
 // `rail`: how far a label keeps from a rail's centre line (the rail is 8 px wide).
 /**
  * Average advance per character, in em: Atkinson Hyperlegible Next bold for labels (measured 0.48–0.5, with a margin)
- * and Overpass Mono for subs and badges. The browser stage-fit test fails if an estimate is ever too small.
+ * and Overpass Mono for subs and badges. The stage keeps these two faces (`--font-diagram`, `--font-diagram-mono`)
+ * while the rest of the site reads in Space Grotesk and Space Mono, which are wider and taller. The browser stage-fit
+ * test fails if an estimate is ever too small.
  */
 const EM = { label: 0.54, mono: 0.6 } as const;
 
@@ -655,6 +657,42 @@ export function bezier(c: [Pt, Pt, Pt, Pt], t: number): Pt {
     x: u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
     y: u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y,
   };
+}
+
+/**
+ * A stretch of a curve, measured: `table[i]` is the share of the stretch's length (between curve parameters `tA` and
+ * `tB`) that its first `i` of `n` equal parameter steps cover. A cubic's own parameter runs fast at the ends and slow in
+ * the middle, so anything that should cross the screen at an even speed reads its place through this table (`uAt`).
+ */
+export function arcTable(c: [Pt, Pt, Pt, Pt], tA: number, tB: number, n = 48): Float32Array {
+  const table = new Float32Array(n + 1);
+  let prev = bezier(c, tA);
+  let total = 0;
+  for (let i = 1; i <= n; i++) {
+    const p = bezier(c, tA + ((tB - tA) * i) / n);
+    total += Math.hypot(p.x - prev.x, p.y - prev.y);
+    table[i] = total;
+    prev = p;
+  }
+  // A stretch with no length (two stations on one spot) has nothing to even out.
+  for (let i = 1; i <= n; i++) table[i] = total > 0 ? table[i] / total : i / n;
+  return table;
+}
+
+/** The curve parameter by which a share `prog` (0 to 1) of a measured stretch's length is covered. */
+export function uAt(table: Float32Array, tA: number, tB: number, prog: number): number {
+  if (!(prog > 0)) return tA;
+  if (prog >= 1) return tB;
+  const n = table.length - 1;
+  let lo = 0;
+  let hi = n;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (table[mid] <= prog) lo = mid;
+    else hi = mid;
+  }
+  const span = table[hi] - table[lo];
+  return tA + ((tB - tA) * (lo + (span > 0 ? (prog - table[lo]) / span : 0))) / n;
 }
 
 /** The part of a cubic curve between t0 and t1, as a cubic curve of its own (de Casteljau). */

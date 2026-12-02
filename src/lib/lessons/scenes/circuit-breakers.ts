@@ -144,6 +144,11 @@ const breakers: LessonScene = {
     seen: "Resilience4j, Polly, Envoy outlier detection, Netflix Hystrix.",
     rule: "Fail fast when a dependency hangs.",
   },
+  deeper: {
+    numbers: "Typical settings open the breaker when about half of recent calls fail, wait 5–60 s, then let a few trial calls through. Without one, every caller holds a worker for the full timeout.",
+    production: "One breaker per dependency, counting failures and slow calls over a recent window, with a planned fallback: a cached value, a default, or the feature hidden. The breaker's state is a metric someone watches.",
+    leaves: "Payments here hangs completely, then recovers completely. Real dependencies fail for some requests or some users, where one breaker for everyone either stays shut or cuts off callers that would have succeeded.",
+  },
 };
 
 export default breakers;

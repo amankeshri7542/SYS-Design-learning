@@ -95,6 +95,14 @@ const caching: LessonScene = {
           focus: { metric: "Cache hits" },
         },
       ],
+      tryIt: {
+        text: "get Cache hits above 80% with the smallest Cache size you can.",
+        knob: "size",
+        goal: [{ metric: hits, is: ">", value: 0.8 }],
+        met: "Target met: Cache hits {hit:fix}. Database busy: {util:db:fix}.",
+        solution: { size: 40 },
+        miss: { size: 20 },
+      },
       invite: [{ id: "invite", when: { wait: 0 }, text: "Drag Cache size to 0, then to 40. Find where hits stop improving.", focus: { knob: "size" } }],
       headline: {
         metric: "Response time",
@@ -130,6 +138,11 @@ const caching: LessonScene = {
     catch: "A cache holds copies, so they can go out of date. It is one more system to run, and it starts empty after a restart.",
     seen: "Redis and Memcached in front of databases, browser caches, CPU caches.",
     rule: "Answer from copies; fetch only what's new.",
+  },
+  deeper: {
+    numbers: "A cache on the same network answers in under a millisecond; a database query takes from one to hundreds. One cache server handles around 100,000 simple reads a second, far more than most databases.",
+    production: "The usual shape is cache-aside: the app asks the cache, falls back to the database on a miss, and stores the answer with a lifetime. Memory is sized for the popular keys, and the least recently used go first.",
+    leaves: "Nothing here changes the data, so a copy is never wrong, and the cache never fails. In production the dangerous moment is a cold or restarted cache: the database suddenly gets every read it was spared.",
   },
 };
 

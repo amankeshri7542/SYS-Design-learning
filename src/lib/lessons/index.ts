@@ -2,10 +2,10 @@
 // can use it without loading a single scene. A lesson's scenes come from `scenes/` (`loadScene`), a story from
 // `stories/` (`loadStory`); tests and scripts that want everything at once use `all.ts`.
 
-import { CATALOG, FAST_LANE, LINES, PATH } from "./catalog";
+import { CATALOG, CHAPTERS, FAST_LANE, LINES, PATH } from "./catalog";
 import type { LessonMeta, Level, Line, LineId } from "./types";
 
-export { CATALOG, FAST_LANE, LINES, PATH };
+export { CATALOG, CHAPTERS, FAST_LANE, LINES, PATH };
 
 const bySlug = new Map(CATALOG.map((e) => [e.slug, e]));
 
@@ -41,6 +41,22 @@ export function lessonsOn(line: LineId): LessonMeta[] {
 /** The lines with something live on them, in the map's order (journeys aside). */
 export function liveLines(): Line[] {
   return LINES.filter((l) => l.id !== "stories" && lessonsOn(l.id).length);
+}
+
+/** The course's chapters with their live stops, in order (`CHAPTERS` in the catalog). */
+export function chapters(): { n: number; name: string; promise: string; stops: LessonMeta[] }[] {
+  const starts = CHAPTERS.map((c) => PATH.indexOf(c.first));
+  return CHAPTERS.map((c, i) => {
+    const slugs = new Set(PATH.slice(starts[i], starts[i + 1] ?? PATH.length));
+    return { n: i + 1, name: c.name, promise: c.promise, stops: COURSE.filter((e) => slugs.has(e.slug)) };
+  });
+}
+
+/** Where a stop sits in the story: its chapter, and its place among that chapter's live stops. */
+export function chapterOf(slug: string): { n: number; of: number; name: string; at: number; stops: number } | undefined {
+  const all = chapters();
+  const c = all.find((x) => x.stops.some((e) => e.slug === slug));
+  return c && { n: c.n, of: all.length, name: c.name, at: c.stops.findIndex((e) => e.slug === slug) + 1, stops: c.stops.length };
 }
 
 /** The stops before and after a lesson on the recommended path. */

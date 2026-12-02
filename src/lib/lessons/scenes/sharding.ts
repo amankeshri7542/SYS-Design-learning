@@ -106,6 +106,11 @@ const sharding: LessonScene = {
     seen: "DynamoDB and Cassandra partitions, Vitess, MongoDB sharded clusters.",
     rule: "Split the data, and the writes split too.",
   },
+  deeper: {
+    numbers: "One well-run database takes thousands of writes a second and hundreds of gigabytes or more. Shard when one machine truly cannot hold the writes or the data, because everything after it gets harder.",
+    production: "The shard key is the decision: it must spread load evenly and appear in most queries. Systems start with many small logical shards, so moving one later means copying a slice, not rehashing everything.",
+    leaves: "Every request here touches one key. Real workloads also need queries and transactions across shards, which become slow fan-outs or are not offered at all, and data has to move between shards while traffic runs.",
+  },
 };
 
 export default sharding;

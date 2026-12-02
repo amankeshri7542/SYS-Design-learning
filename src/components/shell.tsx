@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import { Brand } from "./brand";
+import { BarLead } from "./bar";
 import type { Live } from "./live";
 
 /**
@@ -66,7 +66,7 @@ export function Shell({
   return (
     <div className={`shell ${className}`} ref={rootRef}>
       <header className="bar">
-        <Brand compact />
+        <BarLead />
         {bar}
       </header>
       <section className="theatre" aria-label="Simulation" data-sim-time={Math.round(simTime)}>

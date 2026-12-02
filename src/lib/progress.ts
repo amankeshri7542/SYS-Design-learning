@@ -1,4 +1,6 @@
 const KEY = "system-lab:visited:v1";
+/** The lesson opened most recently (the list above keeps the order of first visits). */
+const LAST = "syslab.v1.last";
 
 /** Lessons this browser has opened. A convenience only; missing or blocked storage just means nothing is ticked. */
 export function readVisited(): Set<string> {
@@ -11,8 +13,18 @@ export function readVisited(): Set<string> {
   }
 }
 
+/** The lesson this browser opened last, if it remembers one: where "Continue" carries on from. */
+export function readLast(): string | null {
+  try {
+    return window.localStorage.getItem(LAST);
+  } catch {
+    return null;
+  }
+}
+
 export function markVisited(slug: string) {
   try {
+    window.localStorage.setItem(LAST, slug);
     const s = readVisited();
     if (s.has(slug)) return;
     s.add(slug);
@@ -26,6 +38,7 @@ export function markVisited(slug: string) {
 export function clearVisited() {
   try {
     window.localStorage.removeItem(KEY);
+    window.localStorage.removeItem(LAST);
   } catch {
     // Nothing to clear.
   }

@@ -10,13 +10,18 @@ export type RecordKind =
   | "check"
   | "metric"
   | "term"
+  | "part"
   | "trace"
   | "knob"
   | "fault"
   | "recap"
   | "next"
   | "feel"
-  | "stage";
+  | "stage"
+  | "rewind"
+  | "pace"
+  | "deeper"
+  | "target";
 
 export interface RecordEvent {
   /** Seconds since 1970. */

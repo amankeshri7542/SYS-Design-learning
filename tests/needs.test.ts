@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { COURSE } from "../src/lib/lessons";
 import { engineNeeds, specsOf } from "../src/lib/lessons/all";
-import { HERO } from "../src/lib/lessons/hero";
+import { HERO, TOUR, tourScene } from "../src/lib/lessons/hero";
 import { defaultsOf } from "../src/lib/lessons/types";
 import { MODULES, Sim, needsOf, type ModuleName } from "../src/lib/sim/engine";
 import type { NodeSpec, SceneSpec } from "../src/lib/sim/types";
@@ -56,8 +56,9 @@ test("every optional module a page's scenes reach is one the page loads", () => 
   }
 });
 
-test("the home page's hero needs no optional module", () => {
+test("the home page's hero needs no optional module, at any step of its tour", () => {
   assert.deepEqual(needsOf(HERO.build(defaultsOf(HERO))), []);
+  for (const stop of TOUR) for (const compact of [false, true]) assert.deepEqual(needsOf(tourScene(stop, compact)), [], stop.id);
 });
 
 test("a scene whose module isn't loaded fails at once, by name", () => {

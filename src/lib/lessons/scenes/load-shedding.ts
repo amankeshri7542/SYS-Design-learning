@@ -92,6 +92,15 @@ const shedding: LessonScene = {
         { id: "slate", when: { wait: 0 }, text: "Slate squares are browsers told “busy” at once, not left to time out.", focus: { dots: "turned" } },
         { id: "longer", when: { wait: 600 }, text: "Drag Shed above to 40: the line, and every wait, grows long again.", focus: { knob: "shed" } },
       ],
+      tryIt: {
+        text: "shorten the line, then spike again: Browsing stays under 300 ms.",
+        knob: "shed",
+        through: "spike",
+        goal: [{ metric: browsing, is: "<", value: 300 }],
+        met: "Target met: browsing stayed under 300 ms through the spike. A shorter line says no sooner.",
+        solution: { shed: 2 },
+        miss: { shed: 12 },
+      },
       headline: {
         metric: "Checkout response time",
         sentence: "During the spike, checkout's slowest 1 in 20: {p95:checkout:problem} in one line, {p95:checkout:fix} with shedding.",
@@ -121,6 +130,11 @@ const shedding: LessonScene = {
     catch: "Clients must treat “busy” as a reason to back off, not to retry at once, or shedding feeds the overload.",
     seen: "HTTP 503 with Retry-After, Envoy's admission control, priority queues in payment systems, CoDel.",
     rule: "A fast no beats a slow yes.",
+  },
+  deeper: {
+    numbers: "A request that waits past its caller's timeout is pure waste: the work is done and nobody reads the answer. So a line should clear well inside that timeout, which usually means tens of requests, not thousands.",
+    production: "Shed by priority: payments and health checks last, background and anonymous traffic first. Refuse with 503 or 429 and Retry-After. Limit work in progress, not just arrivals, so slow requests are counted too.",
+    leaves: "Refused users here simply leave. Real clients retry, so shedding only works with backoff on their side; and a request's priority has to be known at the door, before real work is spent on it.",
   },
 };
 

@@ -100,7 +100,7 @@ test("each beat is announced once, and not again on a step switch", async ({ pag
   expect(new Set(said).size, `announced: ${said.join(" | ")}`).toBe(said.length);
 });
 
-test("the keys: ] brings on a beat, [ shows the last one again, f follows a request, 2 goes to step 2", async ({ page }) => {
+test("the keys: ] brings on a beat, [ goes back one, f follows a request, 2 goes to step 2", async ({ page }) => {
   await page.goto("/learn/caching");
   await page.locator(".step-title").click();
   // Paused, the build lines move only when the keys move them (playing, they also come on by themselves).
@@ -143,6 +143,164 @@ test("following one request shows its life in the flight strip, ending in its to
     )
     .toMatch(/ms in all/);
   await expect(flight.locator(".hop-work")).toHaveCount(1);
+  // Its request answered and its strip gone, the following lets go by itself, and the scene has its speed back.
+  await expect(page.locator(".dock .btn-follow")).toHaveAttribute("aria-pressed", "false", { timeout: 15000 });
+  await expect(page.locator(".dock .speed-cycle")).toHaveText("1×");
+});
+
+test("one request is followed at half speed", async ({ page }) => {
+  await page.goto("/learn/caching");
+  await expect(page.locator(".dock .speed-cycle")).toHaveText("1×");
+  await page.getByRole("button", { name: "Follow one request" }).click();
+  await expect(page.locator(".dock .speed-cycle")).toHaveText("0.5×");
+  // Letting go by hand gives the speed back too.
+  await page.getByRole("button", { name: "Follow one request" }).click();
+  await expect(page.locator(".dock .speed-cycle")).toHaveText("1×");
+});
+
+test("going back: an earlier pip takes the scene itself back to that beat, and it plays on from there", async ({ page, isMobile }) => {
+  test.skip(isMobile, "pips are too small to press on a phone");
+  await page.goto("/learn/caching");
+  // Bring on a few beats, then note where the scene has got to.
+  await nextUntil(page, async () => (await page.locator(".theatre .beat-pips button").count()) >= 3);
+  const text = await beatText(page);
+  const reached = await simTime(page);
+  const pips = page.locator(".theatre .beat-pips button");
+  const before = await pips.count();
+  await pips.first().click();
+  // The clock has gone back, the first beat is the one on show, and nothing is behind it to go back to.
+  await expect.poll(() => simTime(page)).toBeLessThan(reached);
+  await expect(pips).toHaveCount(0);
+  await expect(page.locator(".theatre .beat-pips i.on")).toHaveCount(1);
+  expect(await beatText(page)).not.toBe(text);
+  // And it comes forward again, by Next, through the same beats.
+  await nextUntil(page, async () => (await pips.count()) >= before);
+  await expect.poll(() => beatText(page)).toBe(text);
+});
+
+test("after a break, Again, slower replays it at half speed, then the scene has its speed back", async ({ page, isMobile }) => {
+  test.skip(isMobile, "the dock has no room for it on a phone");
+  await page.goto("/learn/health-checks");
+  const again = page.locator(".dock .btn-again");
+  await expect(again).toHaveCount(0);
+  await nextUntil(page, async () => ((await next(page).textContent()) ?? "").includes("Crash server 2"));
+  await next(page).click();
+  await expect(page.locator(".theatre .node.down")).toHaveCount(1);
+  // Something has come of the break: it can be watched again.
+  await nextUntil(page, async () => (await again.count()) === 1);
+  const reached = await simTime(page);
+  await again.click();
+  await expect(page.locator(".dock .speed-cycle")).toHaveText("0.5×");
+  // Back before the crash, which is fired again by itself.
+  expect(await simTime(page)).toBeLessThan(reached);
+  await expect(page.locator(".theatre .node.down")).toHaveCount(1, { timeout: 8000 });
+  // Read on until the scene is where it had got to: its speed comes back.
+  await expect
+    .poll(
+      async () => {
+        if ((await next(page).textContent())?.includes("Continue")) await next(page).click();
+        return page.locator(".dock .speed-cycle").textContent();
+      },
+      { timeout: 30000, intervals: [500] },
+    )
+    .toBe("1×");
+});
+
+/** One of the two paces: in the dock on a wide screen, at the foot of the panel on a touch layout. */
+const pace = (page: Page, name: "Guided" | "Quick") => page.locator(".pace label", { hasText: name });
+
+test("the quick pace: no build lines, nothing holds the scene at a beat, and the choice is kept", async ({ page }) => {
+  await page.goto("/learn/latency-and-throughput");
+  // Guided, as a first visit is: the first words on screen introduce a part.
+  await expect.poll(() => beatText(page), { timeout: 3000 }).toContain("Users: 20 requests a second");
+  await pace(page, "Quick").scrollIntoViewIfNeeded();
+  await pace(page, "Quick").click();
+  // The lesson is told again from its first moment, and its first words are now its first beat.
+  await expect.poll(() => beatText(page), { timeout: 3000 }).toContain("Watch one blue dot");
+  // A beat that holds the scene at the guided pace lets it run on here.
+  await expect.poll(() => beatText(page), { timeout: 12_000 }).toContain("Each socket in Server");
+  await expect(page.locator(".dock .btn-play")).toHaveAttribute("aria-pressed", "true");
+  const t = await simTime(page);
+  await page.waitForTimeout(600);
+  expect(await simTime(page), "the scene runs on").toBeGreaterThan(t);
+  // The choice is this browser's, for every lesson: another one opens the same way.
+  await page.goto("/learn/caching");
+  await expect(pace(page, "Quick").locator("input")).toBeChecked();
+  await expect.poll(() => beatText(page), { timeout: 3000 }).toContain("Follow one read");
+  // And back: guided introduces the parts again.
+  await pace(page, "Guided").scrollIntoViewIfNeeded();
+  await pace(page, "Guided").click();
+  await expect.poll(() => beatText(page), { timeout: 3000 }).toContain("Users: 48 reads a second");
+});
+
+test("go deeper: three notes on the Recap, closed at the guided pace and open at the quick one", async ({ page }) => {
+  await page.goto("/learn/caching");
+  await page.getByRole("tab", { name: /Recap/ }).click();
+  const deeper = page.locator("details.deeper");
+  await expect(deeper).toHaveJSProperty("open", false);
+  await deeper.locator("summary").click();
+  await expect(deeper.locator("dt")).toHaveText(["Real numbers", "In production", "Not in this model"]);
+  await expect(deeper.locator("dd").first()).toBeVisible();
+  // At the quick pace it is open from the start.
+  await page.getByRole("tab").first().click();
+  await pace(page, "Quick").scrollIntoViewIfNeeded();
+  await pace(page, "Quick").click();
+  await page.getByRole("tab", { name: /Recap/ }).click();
+  await expect(page.locator("details.deeper")).toHaveJSProperty("open", true);
+});
+
+test("try it: a step ends on a target, and the engine says when the knobs have met it", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto("/learn/request-and-response");
+  await nextUntil(page, async () => (await beatText(page)).startsWith("Try it:"), 40);
+  // It is an invitation, not a gate: Next already offers the Recap.
+  await expect(next(page)).toContainText("Recap");
+  await expect(page.locator(".theatre .beat")).not.toHaveClass(/met/);
+  // Moving the server next door does it. The engine waits for the knob to be still and the number to hold, then says so.
+  await page.locator("#request-and-response-1-away").fill("5");
+  await expect(page.locator(".theatre .beat")).toHaveClass(/met/, { timeout: 45_000 });
+  await expect(page.locator(".theatre .beat-text")).toContainText("Target met: a typical response in");
+  await page.getByRole("tab", { name: /Recap/ }).click();
+  await expect(page.locator(".recap-tally")).toContainText("You met the target.");
+});
+
+test("try it through a fault: a run that misses says so, and the right setting comes through", async ({ page, isMobile }) => {
+  test.setTimeout(120_000);
+  await page.goto("/learn/push-vs-poll");
+  await nextUntil(page, async () => (await beatText(page)).startsWith("Try it:"), 50);
+  const strip = page.locator(".theatre .beat");
+  const crash = page.locator(".faults").getByRole("button", { name: "Crash the push server" });
+  // The target points at both things to use: the knob and the fault.
+  await expect(crash).toHaveClass(/spot/);
+  await expect(page.locator(".knob.spot")).toHaveCount(1);
+  // As the scene is set, every user reconnects at once: the run misses, and the strip says so.
+  await crash.scrollIntoViewIfNeeded();
+  await crash.click();
+  await expect(strip.locator(".beat-text")).toContainText("Not yet. Try it:", { timeout: 40_000 });
+  await expect(strip).not.toHaveClass(/met/);
+  if (!isMobile) {
+    // One line on a wide strip: the words are not cut short.
+    const cut = await strip.locator(".beat-text > span").evaluate((e) => e.scrollWidth - e.clientWidth);
+    expect(cut).toBeLessThanOrEqual(1);
+  }
+  // Spread out over two seconds, they come back a few at a time.
+  await page.locator("#push-vs-poll-1-wait").fill("2000");
+  await crash.click();
+  await expect(strip).toHaveClass(/met/, { timeout: 40_000 });
+  await expect(strip.locator(".beat-text")).toContainText("Target met:");
+});
+
+test("a lesson says who it is pitched at", async ({ page, isMobile }) => {
+  await page.goto("/learn/caching");
+  // The bar marks the level under the lesson's code; the panel says it in words where its chapter line shows.
+  await expect(page.locator(".bar .bar-level")).toHaveAttribute("aria-label", "Level: beginner");
+  if (isMobile) await expect(page.locator(".before-tag").first()).toContainText(/beginner/i);
+  // A beginner lesson says what its response time means in plain words.
+  await page.waitForTimeout(1500);
+  await page.locator(".compare .mx", { hasText: "Response time" }).click();
+  const pop = page.getByRole("dialog", { name: "Response time" });
+  await expect(pop).toContainText("95% of requests are answered faster than this.");
+  await expect(pop).not.toContainText("p95");
 });
 
 test("a glossary term opens its definition, and Show me points the stage at it", async ({ page, isMobile }) => {

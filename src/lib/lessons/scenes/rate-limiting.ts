@@ -120,6 +120,11 @@ const limiting: LessonScene = {
     seen: "API gateways, Nginx limit_req, Stripe's and GitHub's per-key API limits.",
     rule: "Cap each client; protect everyone else.",
   },
+  deeper: {
+    numbers: "Public APIs commonly allow tens to thousands of requests a minute per key, with a burst on top. The check must cost far less than the request: a counter in memory, or one quick call to a shared store.",
+    production: "A token bucket per key: a steady refill plus a burst. Refused requests get 429 with Retry-After, so good clients slow down. Limits are layered: per key, per IP, and one global limit to protect the service itself.",
+    leaves: "The bot here uses one identity and never changes it. Real abuse spreads over thousands of addresses, each under the limit, and a per-client cap does nothing when all the real users arrive at once.",
+  },
 };
 
 export default limiting;

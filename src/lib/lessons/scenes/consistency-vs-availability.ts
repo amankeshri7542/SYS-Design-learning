@@ -141,6 +141,11 @@ const cap: LessonScene = {
     rule: "Cut off, refuse or risk old data.",
     interview: "During a partition I'd choose per feature: consistency for money and inventory, availability for feeds and carts.",
   },
+  deeper: {
+    numbers: "A round trip between continents takes 100–200 ms, so waiting for a far copy adds that to every write. Partitions between regions are rare, but they happen, and last from seconds to hours.",
+    production: "Few systems pick one side everywhere. Stores let you choose per request: a strong read costs a trip to a majority, a fast read may be old. Many keep all writes in one region to avoid conflicts.",
+    leaves: "Two copies and a clean cut. Real partitions are partial and one-sided, and when both sides accept writes they must be merged later: last write wins loses data, and anything smarter is application work.",
+  },
 };
 
 export default cap;

@@ -2,7 +2,7 @@
 
 **Watch systems work. Then watch them break.** System Lab is an animated field guide to system design. Each lesson is a live simulation: requests flow as dots, caches hit and miss, queues fill, servers crash and recover, and the metrics change as you turn the knobs.
 
-Live at **[sys-design-learning.vercel.app](https://sys-design-learning.vercel.app)**. Made with care by [Aman](https://amankeshri.com).
+Live at **[sys-design-learning.vercel.app](https://sys-design-learning.vercel.app)**. Designed and built by [Aman Keshri](https://amankeshri.com), in the colours and type of his portfolio.
 
 ![Home: a live scene of users, a load balancer, three servers, a cache and a database](docs/screenshots/home.png)
 
@@ -23,7 +23,7 @@ The course is a transit map: 57 lessons on seven lines, plus nine journeys. Line
 
 One recommended path interleaves the lines, and every lesson's **Next stop** follows it. An interview fast lane picks out the canon.
 
-The home page draws the map with the zones as bands. Hover or focus a station to see its card with the lesson running; a dimmed station is best seen after another. On a phone the map becomes a board you can filter by level and search by any name a concept goes by ("thundering herd", "429", "Kafka").
+The home page opens on a live scene whose parts explain themselves when tapped, and a first ride: five short stops, about twenty minutes, from a request and a response to finding a server. Below, the map draws the zones as bands. Hover or focus a station to see its card with the lesson running; a dimmed station is best seen after another. On a phone the map becomes a board you can filter by level and search by any name a concept goes by ("thundering herd", "429", "Kafka").
 
 ![The route map: lines as rows, levels as zone bands, and a station's card with its lesson running](docs/screenshots/route-map.png)
 
@@ -48,6 +48,7 @@ A lesson teaches by watching:
 - **You cause the failure.** The ⚡ button (crash a cache, open a sale, cut a link) plays the fault in both worlds at once.
 - **Follow one** request through every hop, with a wait/work/wire timeline.
 - **Glossary terms** are named once, by the beat that shows them, and open a short definition with a "Show me".
+- **Part cards:** tap any station's name to see what it is, what it does in this scene, what it is doing right now, how to read its drawing, and the lesson that teaches it.
 
 ![The caching lesson on one screen: scene, narration, steps and the Without/With/Change table](docs/screenshots/lesson-caching.png)
 
@@ -58,6 +59,10 @@ A lesson teaches by watching:
 In a journey you grow the architecture yourself. In the flash sale you add a seat-map cache, compare-and-set and a waiting room; in the chat, servers, held connections and heartbeats. Each stage raises the traffic or breaks something, and unlocks once your design holds its targets long enough. Every design has a monthly price, so the last stage asks whether a cheaper one would do. All nine run on one story player; a new journey is data.
 
 ![The URL shortener journey: architecture controls, cost, and a target that has to hold](docs/screenshots/capstone.png)
+
+## My system
+
+**[/my-system](https://sys-design-learning.vercel.app/my-system)** puts your own system on the stage. Describe it in a few lines of arrows (`Users -> API x3 -> Redis -> Postgres`), or open a docker-compose file, a CSV of calls or a System Lab file: it opens running, sized to start healthy, with a note for everything System Lab guessed or added. Or start from a system like yours (a web app, a shop, background jobs, event-driven orders, video to the world, a crawler, a write-heavy app, a social feed) and change it: parts, copies, how busy it is, what calls what. Crash any part or slow it down, and **What breaks** crashes each part in turn on a copy of your system and says what happens, with the usual fix; **Try the fix** runs it beside yours on the same traffic. **Explain like I'm new** walks the parts in the order a request meets them. It all runs in your browser: systems are kept there, and **Share** copies a link that carries the whole system after its `#`.
 
 ## Your progress
 
